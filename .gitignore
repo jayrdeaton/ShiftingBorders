@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+.tiles/
+public/maplibre-gl-worker.mjs
+expo-env.d.ts
+ios/
+.derived/
+icon-ideas/tiles/

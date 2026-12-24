@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Borders Prototype",
+    "slug": "borders-prototype",
+    "version": "0.0.0",
+    "platforms": ["ios", "web"],
+    "icon": "./assets/images/icon-light.png",
+    "ios": {
+      "bundleIdentifier": "com.infinitetoken.BordersPrototype",
+      "icon": {
+        "dark": "./assets/images/icon-dark.png",
+        "light": "./assets/images/icon-light.png",
+        "tinted": "./assets/images/icon-tinted.png"
+      },
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      [
+        "@maplibre/maplibre-react-native",
+        {
+          "android": {
+            "nativeVersion": "2026.11.2-globe"
+          },
+          "ios": {
+            "nativeVersion": "2026.11.2-globe"
+          }
+        }
+      ],
+      "expo-asset"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    }
+  }
+}
