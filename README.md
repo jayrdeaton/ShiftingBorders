@@ -15,7 +15,7 @@ and disappear. One React Native codebase, for iPhone, iPad and the web.
 - **Tap a place** and the drawer opens with who held it that year: a short history, its size, people, capital, ruler, government, languages and
   money, as far as they're known, and everyone who has held that spot since 1500.
 - **The map ages.** It's an old one on brown paper in 1500, and its colors brighten as the years go by.
-- **Bars over the slider** show the years when the most borders changed.
+- **Play, or step a year at a time** either way. Bars over the slider show the years when the most borders changed.
 - **Settings** for a globe or a flat map, vivid or muted, place names, light or dark, and square kilometers or miles.
 
 Some borders are approximate: they fill land the best source leaves blank, and the drawer says so.

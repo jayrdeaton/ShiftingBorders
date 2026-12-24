@@ -112,7 +112,7 @@ function Home() {
       <Drawer side='bottom' open={open} onOpen={() => setOpen(true)} onClose={close} peek={Math.max(peek, 1)} pressToToggle='handle' contentDrag='peek' contentSize height={360} backdropOpacity={0} blockingBackdrop={false} translateOffset={offset}>
         <View style={styles.sheet}>
           <View style={styles.timeline} onLayout={(e) => setTimelineHeight(e.nativeEvent.layout.height)}>
-            <Timeline year={year} caption={file ? (selected === undefined ? `${shown.length} states and peoples` : file.territories[selected].n) : ''} changes={changes} playing={playing} onYear={choose} onPlay={play} />
+            <Timeline year={year} caption={file ? (selected === undefined ? `${shown.length} states and peoples` : file.territories[selected].n) : ''} captionIcon={selected === undefined ? 'earth' : 'map-marker'} changes={changes} playing={playing} onYear={choose} onPlay={play} />
           </View>
           {file && <Details file={file} year={year} shown={shown} selected={selected} asked={asked !== null} history={history} unit={areaUnit} height={detailsHeight} offset={offset} onYear={choose} onPick={(i) => ask(file.territories[i].at)} />}
           <View style={{ height: foot }} />

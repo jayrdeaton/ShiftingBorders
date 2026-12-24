@@ -2,7 +2,7 @@ import { TouchableRipple } from '@rific/feedback-press'
 import { type ReactNode, useMemo, useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
-import { Text, useTheme } from 'react-native-paper'
+import { Icon, Text, useTheme } from 'react-native-paper'
 import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated'
 
 import { type AreaUnit, detailsOf, formatArea, formatDates, type Holder } from './facts'
@@ -19,11 +19,15 @@ const SOURCES = { 1: 'Cliopatria', 2: 'historical-basemaps' }
 
 type Props = { file: BorderFile; year: number; shown: readonly number[]; selected: number | undefined; asked: boolean; history: readonly Holder[]; unit: AreaUnit; height: number; offset: SharedValue<number>; onYear: (year: number) => void; onPick: (index: number) => void }
 
-function Heading({ children }: { children: ReactNode }) {
+function Heading({ icon, children }: { icon: string; children: ReactNode }) {
+  const { onSurfaceVariant } = useTheme().colors
   return (
-    <Text variant='labelMedium' style={[styles.heading, { color: useTheme().colors.onSurfaceVariant }]}>
-      {children}
-    </Text>
+    <View style={[styles.iconRow, styles.heading]}>
+      <Icon source={icon} size={16} color={onSurfaceVariant} />
+      <Text variant='labelMedium' style={[styles.headingText, { color: onSurfaceVariant }]}>
+        {children}
+      </Text>
+    </View>
   )
 }
 
@@ -43,11 +47,26 @@ function Row({ left, right, on, onPress }: { left: string; right: string; on?: b
   )
 }
 
+function Link({ icon, label, role, onPress }: { icon: string; label: string; role: 'button' | 'link'; onPress: () => void }) {
+  const { colors, dark } = useTheme()
+  // The blue is too dim to read on the dark drawer.
+  const color = dark ? colors.onSurface : colors.primary
+  return (
+    <TouchableRipple onPress={onPress} accessibilityRole={role} style={styles.press}>
+      <View style={styles.iconRow}>
+        <Icon source={icon} size={18} color={color} />
+        <Text variant='labelLarge' style={{ color }}>
+          {label}
+        </Text>
+      </View>
+    </TouchableRipple>
+  )
+}
+
 // The start of the territory's Wikipedia article, with the link and license it asks for.
 function Article({ title, history }: { title: string; history?: string }) {
   const { colors } = useTheme()
   const [whole, setWhole] = useState(false)
-  const link = [styles.link, { color: colors.primary }]
   return (
     <View style={styles.article}>
       {history && (
@@ -56,14 +75,8 @@ function Article({ title, history }: { title: string; history?: string }) {
         </Text>
       )}
       <View style={styles.links}>
-        {history && history.length > SHORT_HISTORY && (
-          <Text variant='bodyMedium' style={link} accessibilityRole='button' onPress={() => setWhole(!whole)}>
-            {whole ? 'Show less' : 'Show more'}
-          </Text>
-        )}
-        <Text variant='bodyMedium' style={link} accessibilityRole='link' onPress={() => Linking.openURL(`https://en.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`)}>
-          Read it on Wikipedia
-        </Text>
+        {history && history.length > SHORT_HISTORY && <Link icon={whole ? 'chevron-up' : 'chevron-down'} label={whole ? 'Show less' : 'Show more'} role='button' onPress={() => setWhole(!whole)} />}
+        <Link icon='wikipedia' label='Read it on Wikipedia' role='link' onPress={() => Linking.openURL(`https://en.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`)} />
       </View>
       {history && (
         <Text variant='bodySmall' style={{ color: colors.onSurfaceVariant }}>
@@ -115,8 +128,11 @@ export function Details({ file, year, shown, selected, asked, history, unit, hei
         {details?.article && <Article key={details.article} title={details.article} history={details.history} />}
         {details && details.rows.length > 0 && (
           <View style={styles.rows}>
-            {details.rows.map(({ label, value }) => (
+            {details.rows.map(({ icon, label, value }) => (
               <View key={label} style={styles.fact}>
+                <View style={styles.factIcon}>
+                  <Icon source={icon} size={18} color={colors.onSurfaceVariant} />
+                </View>
                 <Text variant='bodyMedium' style={[styles.label, quiet]}>
                   {label}
                 </Text>
@@ -129,7 +145,7 @@ export function Details({ file, year, shown, selected, asked, history, unit, hei
         )}
         {asked && history.length > 0 && (
           <View>
-            <Heading>THIS SPOT THROUGH TIME</Heading>
+            <Heading icon='history'>THIS SPOT THROUGH TIME</Heading>
             {history.map(({ name, from, to }) => (
               <Row key={from} left={name} right={to === LAST_YEAR ? `since ${from}` : from === to ? String(from) : `${from} to ${to}`} on={year >= from && year <= to} onPress={() => onYear(from)} />
             ))}
@@ -137,7 +153,7 @@ export function Details({ file, year, shown, selected, asked, history, unit, hei
         )}
         {!asked && (
           <View>
-            <Heading>LARGEST IN {year}</Heading>
+            <Heading icon='podium'>LARGEST IN {year}</Heading>
             {largest.map((i) => (
               <Row key={i} left={territories[i].n} right={formatArea(territories[i].km ?? 0, unit)} onPress={() => onPick(i)} />
             ))}
@@ -151,13 +167,16 @@ export function Details({ file, year, shown, selected, asked, history, unit, hei
 const styles = StyleSheet.create({
   article: { gap: 4 },
   content: { gap: 10, paddingBottom: 12, paddingTop: 4 },
-  fact: { flexDirection: 'row', gap: 12 },
+  fact: { flexDirection: 'row', gap: 6 },
+  factIcon: { height: 20, justifyContent: 'center' },
   grow: { flex: 1 },
-  heading: { letterSpacing: 2, marginBottom: 4 },
-  label: { width: 108 },
+  heading: { marginBottom: 4 },
+  headingText: { letterSpacing: 2 },
+  iconRow: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  label: { width: 92 },
   link: { textDecorationLine: 'underline' },
-  links: { columnGap: 20, flexDirection: 'row', flexWrap: 'wrap' },
+  links: { columnGap: 24, flexDirection: 'row', flexWrap: 'wrap' },
   press: { borderRadius: 8, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
   pressRow: { flexDirection: 'row', gap: 12 },
-  rows: { gap: 4 }
+  rows: { gap: 6 }
 })

@@ -1,7 +1,7 @@
 import { type BorderFile, type Dated, firstYearOf, isOn, lastYearOf, type Territory } from './territories'
 
 export type AreaUnit = 'km' | 'mi'
-export type Fact = { label: string; value: string }
+export type Fact = { icon: string; label: string; value: string }
 export type Holder = { index: number; name: string; from: number; to: number }
 
 const KM2_PER_MI2 = 2.589988
@@ -43,27 +43,27 @@ export function detailsOf({ territories, facts }: BorderFile, index: number, yea
   const territory = territories[index]
   const found = territory.f === undefined ? {} : facts[territory.f]
   const rows: Fact[] = []
-  const add = (label: string, value: string | string[] | undefined) => value?.length && rows.push({ label, value: typeof value === 'string' ? value : value.join(', ') })
+  const add = (icon: string, label: string, value: string | string[] | undefined) => value?.length && rows.push({ icon, label, value: typeof value === 'string' ? value : value.join(', ') })
 
   const { km } = territory
   if (km) {
     const rank = shown.filter((i) => (territories[i].km ?? 0) > km).length + 1
-    add('Size', `${formatArea(km, unit)}, ${rank === 1 ? 'the largest' : `${ordinal(rank)} largest`} on the map`)
+    add('vector-square', 'Size', `${formatArea(km, unit)}, ${rank === 1 ? 'the largest' : `${ordinal(rank)} largest`} on the map`)
     const largest = territories.filter((one) => (territory.f === undefined ? one.n === territory.n : one.f === territory.f)).reduce((a, b) => ((b.km ?? 0) > (a.km ?? 0) ? b : a))
-    if (largest.km && largest.km > km * 1.1) add('At its largest', `${formatArea(largest.km, unit)}, in ${firstYearOf(largest)}`)
+    if (largest.km && largest.km > km * 1.1) add('arrow-expand-all', 'At its largest', `${formatArea(largest.km, unit)}, in ${firstYearOf(largest)}`)
   }
   const people = found.people?.reduce((a, b) => (Math.abs(b[0] - year) < Math.abs(a[0] - year) ? b : a))
-  if (people && Math.abs(people[0] - year) <= PEOPLE_YEARS) add('People', `${formatRound(people[1], 3)}${people[0] === year ? '' : ` (${people[0]})`}`)
-  add('Capital', inYear(found.capital, year, 2))
-  add('Head of state', inYear(found.ruler, year))
-  add('Government', inYear(found.government, year))
-  add('Languages', found.language)
-  add('Religion', found.faith)
-  add('Money', inYear(found.money, year))
-  add('Began', found.began === undefined ? undefined : formatYear(found.began))
-  add('Ended', found.ended === undefined ? undefined : formatYear(found.ended))
-  add('Came before', found.before)
-  add('Came after', found.after)
+  if (people && Math.abs(people[0] - year) <= PEOPLE_YEARS) add('account-group', 'People', `${formatRound(people[1], 3)}${people[0] === year ? '' : ` (${people[0]})`}`)
+  add('city', 'Capital', inYear(found.capital, year, 2))
+  add('crown', 'Head of state', inYear(found.ruler, year))
+  add('bank', 'Government', inYear(found.government, year))
+  add('translate', 'Languages', found.language)
+  add('hands-pray', 'Religion', found.faith)
+  add('cash', 'Money', inYear(found.money, year))
+  add('calendar-start', 'Began', found.began === undefined ? undefined : formatYear(found.began))
+  add('calendar-end', 'Ended', found.ended === undefined ? undefined : formatYear(found.ended))
+  add('arrow-left', 'Came before', found.before)
+  add('arrow-right', 'Came after', found.after)
   return { about: found.about, article: found.article, history: found.history, rows }
 }
 

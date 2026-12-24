@@ -46,6 +46,9 @@ Measured 2026-12-24 on an iPhone 18 Pro simulator with a Release build, playing 
 - About 43 frames a second in a recording of the first seconds, the longest gap 0.13 s.
 - In headless Chrome, 1700 to 1800: 60 frames a second, no frame over 17 ms.
 
+Measured again the same day with the histories and the new timeline, playing from 1500 for 10 seconds on a very busy Mac: 186 MB at
+most, about 36 frames a second, the longest gap 0.1 s, and 3 to 4 seconds from launch to the globe. Chrome was still at 60.
+
 Not measured on a phone yet.
 
 ## Icon
