@@ -2,7 +2,7 @@
 // one TopoJSON (borders shared between versions are stored once). It reads OpenHistoricalMap's own boundary tiles for the
 // whole world at ZOOM, kept in .tiles so a rebuild doesn't ask for them again: far too heavy for an app to read live (54 MB).
 // A real app would build from OpenHistoricalMap's planet file instead: finer, and with each object's license tag, which the
-// tiles leave out.
+// tiles leave out. Land it leaves blank is filled from others (fill.mjs).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -17,6 +17,8 @@ import polygonClipping from 'polygon-clipping'
 import polylabel from 'polylabel'
 import { topology } from 'topojson-server'
 import { presimplify, simplify } from 'topojson-simplify'
+
+import { fillBlanks, readBasemaps, readCliopatria } from './fill.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TILES = join(ROOT, '.tiles')
@@ -193,6 +195,11 @@ async function main() {
     return [{ grid: polygons, n: p.name_en ?? p.name ?? 'Unnamed', s: p.start_decdate, e: p.end_decdate ?? 9999, from: String(p.start_date), to: p.end_date === undefined ? undefined : String(p.end_date), a: Math.abs(area2(largest[0])) / 2, at: [lon(at[0]), lat(at[1])].map((v) => +v.toFixed(2)) }]
   })
   step('names placed')
+  const world = { width, lon, lat, fromYear: FROM_YEAR }
+  entries.push(...(await fillBlanks(entries, await readCliopatria(FROM_YEAR), 1, world)))
+  step('blank land filled from Cliopatria')
+  if (!process.argv.includes('--no-gpl')) entries.push(...(await fillBlanks(entries, await readBasemaps(), 2, world)))
+  step('and from historical-basemaps')
   const colors = colorAll(entries)
   step('colored')
   // Largest first, so a small territory is drawn over one that holds it.

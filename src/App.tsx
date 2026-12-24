@@ -75,7 +75,7 @@ export function App() {
               {selected ? selected.properties.n : spot ? 'Nothing mapped here' : 'Tap a place'}
             </Text>
             <Text style={styles.dates} numberOfLines={1}>
-              {selected ? `These borders: ${formatDates(selected.properties)}` : `${shown.length} territories on the map`}
+              {selected ? `${selected.properties.x ? 'Approximate borders' : 'These borders'}: ${formatDates(selected.properties)}` : `${shown.length} territories on the map`}
             </Text>
           </View>
           <Button label='Names' text='Names' on={names} onPress={() => setNames(!names)} />
@@ -87,6 +87,18 @@ export function App() {
           Borders:{' '}
           <Text style={styles.link} onPress={() => Linking.openURL('https://www.openhistoricalmap.org/copyright')}>
             OpenHistoricalMap
+          </Text>
+          , dashed ones adapted from{' '}
+          <Text style={styles.link} onPress={() => Linking.openURL('https://github.com/Seshat-Global-History-Databank/cliopatria')}>
+            Cliopatria
+          </Text>{' '}
+          (
+          <Text style={styles.link} onPress={() => Linking.openURL('https://creativecommons.org/licenses/by/4.0/')}>
+            CC BY 4.0
+          </Text>
+          ) and{' '}
+          <Text style={styles.link} onPress={() => Linking.openURL('https://github.com/aourednik/historical-basemaps')}>
+            historical-basemaps
           </Text>
           . Map: OpenFreeMap, © OpenMapTiles,{' '}
           <Text style={styles.link} onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>

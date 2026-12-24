@@ -10,7 +10,11 @@ const GROUND = GROUNDS.vivid
 const SPACE = groundSpace(GROUND)
 // Twelve colors, so neighbors can always differ (the build script picks each territory's).
 const COLORS = ['#d1495b', '#3a7ca5', '#edae49', '#5b8e3e', '#8e5ea2', '#e07a3f', '#2a9d8f', '#b5651d', '#6c7fd8', '#c2577e', '#8a9a2b', '#5f6b7a']
-const FILL: MapLayer['paint'] = { 'fill-color': ['match', ['get', 'c'], ...COLORS.flatMap((color, i) => [i, color]), '#888888'] as never, 'fill-opacity': 0.55, 'fill-antialias': false }
+const FILL: MapLayer['paint'] = { 'fill-color': ['match', ['get', 'c'], ...COLORS.flatMap((color, i) => [i, color]), '#888888'] as never, 'fill-opacity': ['match', ['coalesce', ['get', 'x'], 0], 1, 0.4, 2, 0.3, 0.55] as never, 'fill-antialias': false }
+const LINE: MapLayer['paint'] = { 'line-color': MAP_INK.text, 'line-width': 0.8, 'line-opacity': 0.75 }
+// Approximate borders (Territory's `x`) are dashed, over a paler fill.
+const DASHED: MapLayer['paint'] = { ...LINE, 'line-dasharray': [4, 3] }
+const APPROXIMATE = ['has', 'x']
 // Under the water, so a claim over the sea doesn't show and coasts are the map's own.
 const UNDER = 'water'
 const NAME_FONT = ['Noto Sans Bold']
@@ -50,14 +54,22 @@ export function BorderMap({ borders, shown, year, method, names, selected, onTap
 
   const sources = useMemo<MapSource[]>(() => {
     const at = momentOf(year)
-    const filter = method === 'filter' ? { filter: ['all', ['<=', ['get', 's'], at], ['>', ['get', 'e'], at]] as never } : {}
+    const now =
+      method === 'filter'
+        ? [
+            ['<=', ['get', 's'], at],
+            ['>', ['get', 'e'], at]
+          ]
+        : []
+    const only = (...also: unknown[]) => (now.length + also.length > 0 ? { filter: ['all', ...now, ...also] as never } : {})
+    const line = (id: string, paint: MapLayer['paint'], also: unknown) => ({ id, type: 'line', beforeId: UNDER, layout: { 'line-join': 'round' }, paint, ...only(also) }) as MapLayer
     return [
       ...terrain,
       {
         id: `borders-${method}`,
         data: outlines,
         tolerance: 0.2,
-        layers: [{ id: `fill-${method}`, type: 'fill', beforeId: UNDER, paint: FILL, ...filter } as MapLayer, { id: `line-${method}`, type: 'line', beforeId: UNDER, layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.8, 'line-opacity': 0.75 }, ...filter } as MapLayer]
+        layers: [{ id: `fill-${method}`, type: 'fill', beforeId: UNDER, paint: FILL, ...only() } as MapLayer, line(`line-${method}`, LINE, ['!', APPROXIMATE]), line(`dashed-${method}`, DASHED, APPROXIMATE)]
       },
       { id: 'picked', data: picked, tolerance: 0.2, layers: [{ id: 'picked-line', type: 'line', beforeId: UNDER, layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 3 } }] },
       { id: 'lettering', data: lettering, layers: [{ id: 'lettering', type: 'symbol', layout: { 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-opacity': 0 } } as MapLayer] },

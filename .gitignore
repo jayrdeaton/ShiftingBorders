@@ -18,3 +18,5 @@ build*/
 *.p12
 *.mobileprovision
 *.tsbuildinfo
+.cliopatria/
+.basemaps/
