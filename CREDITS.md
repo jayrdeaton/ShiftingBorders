@@ -1,0 +1,44 @@
+# Credits
+
+The borders in `public/borders.json` come from the sources below. All of them were changed: simplified, cut to the land the ones
+before them leave blank, and joined into one file.
+
+## Cliopatria
+
+Seshat Global History Databank, [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) v0.2.2,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## historical-basemaps
+
+André Ourednik, [historical-basemaps](https://github.com/aourednik/historical-basemaps), [GPL-3.0](LICENSE).
+
+## OpenHistoricalMap
+
+[OpenHistoricalMap](https://www.openhistoricalmap.org) contributors. The outlines and most of the lines they're made of are CC0.
+About 1,570 of the 34,600 lines came from sources with their own terms, as tagged there on 2026-12-23.
+
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), unless it says otherwise:
+
+- Centro Nacional de Información Geográfica, Spain: [municipal boundaries](https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=LILIM)
+- [india-geodata](https://yashveeeeeeer.github.io/india-geodata/)
+- Humanitarian Data Exchange: [Mexico](https://data.humdata.org/dataset/cod-ab-mex), [Ukraine](https://data.humdata.org/dataset/cod-ab-ukr),
+  [Costa Rica](https://data.humdata.org/dataset/cod-ab-cri), and [Kazakhstan](https://data.humdata.org/dataset/cod-ab-kaz) (CC BY-IGO)
+- [Surveying and Mapping Authority of the Republic of Slovenia](https://ipi.eprostor.gov.si/jgp/data)
+- Ordnance Survey Ireland: [statutory boundaries, 2019](https://www.geohive.ie/datasets/osi::administrative-areas-national-statutory-boundaries-2019/about)
+- [Marine Regions](https://marineregions.org) (Flanders Marine Institute), and [doi:10.14284/633](https://doi.org/10.14284/633)
+- Kartverket, the Norwegian Mapping Authority: administrative units
+- [Nicaragua's administrative boundaries](https://figshare.com/articles/dataset/Nicaragua_L_mites_Territoriales_y_Administrativos_Shapes/24608676), Figshare
+- Bayerische Vermessungsverwaltung, www.geodaten.bayern.de (modified)
+- National Library of Scotland: Ordnance Survey maps of Ireland, Scotland and Northumberland. Reproduced with the permission of
+  the National Library of Scotland (CC BY)
+- Direction Générale des Impôts, France: cadastre, 2022 (CC BY 2.0)
+- [duckarchive/map](https://github.com/duckarchive/map) (MIT)
+- National Hydrography Dataset, US Geological Survey
+
+Another 112 lines, round Australia and Papua New Guinea, are tagged CC BY 4.0 there without naming a source.
+
+## The map
+
+[OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The relief is [Natural Earth](https://www.naturalearthdata.com)'s
+(public domain).

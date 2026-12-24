@@ -104,6 +104,10 @@ export function App() {
           <Text style={styles.link} onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>
             © OpenStreetMap contributors
           </Text>
+          .{' '}
+          <Text style={styles.link} onPress={() => Linking.openURL('https://github.com/jayrdeaton/ShiftingBorders/blob/main/CREDITS.md')}>
+            All credits and source code
+          </Text>
         </Text>
       </View>
     </GestureHandlerRootView>

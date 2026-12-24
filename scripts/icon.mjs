@@ -1,5 +1,5 @@
 // The app's icon, every version of it: Austria-Hungary in 1914 as one empire on old-map paper left of the slider, and the same
-// outline as today's countries on the app's own map right of it (Jay, 2026-12-23: "Yes, finish it"). In the style of How Big?'s
+// outline as today's countries on the app's own map right of it. In the style of How Big?'s
 // and AtlasTastic's: shaded terrain and sea floor, a solid shape, a deeper outline, a soft shadow. Writes assets/images and a
 // preview, icon-ideas/final-sheet.png. Borrows resvg from HexFleet, sharp from Pixelated, and the outlines and sea floor from
 // How Big?. Relief: Natural Earth's (public domain), OpenFreeMap's tiles at zoom 5, kept in icon-ideas/tiles.
@@ -7,14 +7,18 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { feature } from 'topojson-client'
 
-const { Resvg } = createRequire('/Users/jay/Developer/HexFleet/package.json')('@resvg/resvg-js')
-const sharp = createRequire('/Users/jay/Developer/Pixelated/package.json')('sharp')
-const howBig = createRequire('/Users/jay/Developer/HowBig/package.json')
+// The projects next to this one.
+const beside = (path) => new URL(`../../${path}`, import.meta.url)
+const borrow = (project) => createRequire(beside(`${project}/package.json`))
+
+const { Resvg } = borrow('HexFleet')('@resvg/resvg-js')
+const sharp = borrow('Pixelated')('sharp')
+const howBig = borrow('HowBig')
 const { PMTiles } = howBig('pmtiles')
 
 const topo = JSON.parse(readFileSync('public/borders.json'))
 const borders = feature(topo, topo.objects.borders).features.filter((f) => f.geometry)
-const land = JSON.parse(readFileSync('/Users/jay/Developer/HowBig/src/data/countries-10m.json')).features
+const land = JSON.parse(readFileSync(beside('HowBig/src/data/countries-10m.json'))).features
 const at = (year) => borders.filter(({ properties: p }) => p.s <= year + 0.5 && p.e > year + 0.5).sort((a, b) => b.properties.a - a.properties.a)
 
 const S = 1024
@@ -51,7 +55,7 @@ async function reliefTile(x, y) {
   }
   return readFileSync(file)
 }
-const seaFile = readFileSync('/Users/jay/Developer/HowBig/node_modules/@tastic/map/assets/sea-floor.db')
+const seaFile = readFileSync(beside('HowBig/node_modules/@tastic/map/assets/sea-floor.db'))
 const sea = new PMTiles({ getKey: () => 'sea', getBytes: async (from, length) => ({ data: seaFile.buffer.slice(seaFile.byteOffset + from, seaFile.byteOffset + from + length) }) })
 const { maxZoom } = await sea.getHeader()
 async function seaTile(x, y) {

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "license": "GPL-3.0-only",
   "private": true,
-  "description": "Prototype: the world's borders by year, from OpenHistoricalMap, on @tastic/map's globe",
+  "description": "An interactive globe of the world's borders from 1500 to today",
   "type": "commonjs",
   "main": "index.ts",
   "scripts": {
