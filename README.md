@@ -51,3 +51,10 @@ Austria-Hungary in 1914 on old-map paper, split by the slider from the same outl
 `node scripts/icon.mjs` draws every version into `assets/images` (iOS light, dark and tinted, Android's layers, the favicon) and a
 preview, `icon-ideas/final-sheet.png`. It borrows tools from HexFleet, Pixelated and How Big?, next to this folder. A new icon
 needs `npx expo prebuild -p ios` and a new build.
+
+## Builds and updates
+
+EAS project `@jayrdeaton/shifting-borders`, set up as How Big?'s is, for iOS alone so far. `jrd ship build development` builds on this
+Mac for a registered iPhone and saves the `.ipa` to `~/Downloads/Builds`; `preview` and `production` build in the EAS cloud.
+`jrd ship update <profile>` publishes an over-the-air update, which reaches only builds with the same native fingerprint.
+`npm run verify` (lint and typecheck; there are no tests yet) runs first each time.

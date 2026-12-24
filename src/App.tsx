@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Linking, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
-import { type Border, changesByYear, FIRST_YEAR, formatDates, isOn, LAST_YEAR, loadBorders, territoryAt } from './borders'
 import { BorderMap, type Method } from './BorderMap'
+import { type Border, changesByYear, FIRST_YEAR, formatDates, isOn, LAST_YEAR, loadBorders, territoryAt } from './borders'
 import { Button, Timeline } from './Timeline'
 import { useSliderCheck } from './useSliderCheck'
 

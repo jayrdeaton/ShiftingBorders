@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated'
 
-import { FIRST_YEAR, LAST_YEAR } from './borders'
 import type { Method } from './BorderMap'
+import { FIRST_YEAR, LAST_YEAR } from './borders'
 
 const WAYS: { method: Method; names: boolean }[] = [
   { method: 'swap', names: true },

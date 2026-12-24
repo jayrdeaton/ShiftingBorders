@@ -7,3 +7,14 @@ expo-env.d.ts
 ios/
 .derived/
 icon-ideas/tiles/
+/android/
+.DS_Store
+.env*.local
+build*/
+*.ipa
+*.apk
+*.aab
+*.p8
+*.p12
+*.mobileprovision
+*.tsbuildinfo
