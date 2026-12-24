@@ -12,7 +12,7 @@ and disappear. One React Native codebase, for iPhone, iPad and the web.
 | ![The world in 1700, in older colors](docs/1700.jpg) | <img src="docs/phone.jpg" alt="Austria-Hungary in 1914, its facts in the open drawer" width="260"> |
 
 - **6,696 dated outlines** of states and peoples, joined from three open datasets.
-- **Tap a place** and the drawer opens with who held it that year: its size, people, capital, ruler, government, languages and
+- **Tap a place** and the drawer opens with who held it that year: a short history, its size, people, capital, ruler, government, languages and
   money, as far as they're known, and everyone who has held that spot since 1500.
 - **The map ages.** It's an old one on brown paper in 1500, and its colors brighten as the years go by.
 - **Bars over the slider** show the years when the most borders changed.
@@ -61,7 +61,8 @@ The share of the world's land with a border on it:
 | and Cliopatria          | 35%  | 51%  | 68%  | 76%  | 82%  | 96%  | 99%  |
 | and historical-basemaps | 82%  | 79%  | 80%  | 84%  | 86%  | 97%  | 100% |
 
-The facts are [Wikidata](https://www.wikidata.org)'s, found for 5,855 of the outlines. Sizes are measured from the outlines, on land.
+The facts are [Wikidata](https://www.wikidata.org)'s, found for 5,855 of the outlines, with a short history from
+Wikipedia for nearly all of those. Sizes are measured from the outlines, on land.
 
 Where it falls short:
 

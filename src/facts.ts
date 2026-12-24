@@ -36,7 +36,7 @@ function inYear(list: readonly Dated[] = [], year: number, most = 1): string[] {
   return [...new Set(found.map(([name]) => name))]
 }
 
-export type Details = { about?: string; article?: string; rows: Fact[] }
+export type Details = { about?: string; article?: string; history?: string; rows: Fact[] }
 
 // What the drawer says of a territory in a year. `shown` is everything on the map then, for where it comes in size.
 export function detailsOf({ territories, facts }: BorderFile, index: number, year: number, shown: readonly number[], unit: AreaUnit): Details {
@@ -64,7 +64,7 @@ export function detailsOf({ territories, facts }: BorderFile, index: number, yea
   add('Ended', found.ended === undefined ? undefined : formatYear(found.ended))
   add('Came before', found.before)
   add('Came after', found.after)
-  return { about: found.about, article: found.article, rows }
+  return { about: found.about, article: found.article, history: found.history, rows }
 }
 
 // Who has held a spot, in order, one after another. Where two did at once it's the smaller, which is drawn on top.

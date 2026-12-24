@@ -13,7 +13,7 @@ export type Territory = { n: string; s: number; e: number; from: string; to?: st
 // [name, from, to], in years, null where Wikidata has none.
 export type Dated = [string, number | null, number | null]
 // What Wikidata says of a state or a people (scripts/build-facts.mjs).
-export type Facts = { about?: string; article?: string; began?: number; ended?: number; capital?: Dated[]; ruler?: Dated[]; government?: Dated[]; language?: string[]; money?: Dated[]; faith?: string[]; people?: [number, number][]; before?: string[]; after?: string[] }
+export type Facts = { about?: string; article?: string; history?: string; began?: number; ended?: number; capital?: Dated[]; ruler?: Dated[]; government?: Dated[]; language?: string[]; money?: Dated[]; faith?: string[]; people?: [number, number][]; before?: string[]; after?: string[] }
 // The app's own file (scripts/pack.mjs). The outlines are the map's: here they're only packed, for a tap (tapped.ts).
 export type BorderFile = { territories: Territory[]; facts: Facts[]; lines: string; rings: string; count: number; transform: { scale: [number, number]; translate: [number, number] } }
 

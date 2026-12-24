@@ -12,6 +12,9 @@
 - An outline finds its Wikidata item by OpenHistoricalMap's own tag, Cliopatria's id, or the English Wikipedia article of its name.
   Items that aren't a state or a people (battles, languages) are refused. Wikidata's API turns away more than a few requests
   at once, so labels come from its query service.
+- The short histories are the openings of English Wikipedia's articles, cut to whole sentences by `scripts/history.mjs`. A country that's
+  still there gets its first sentence and then its history since about 1500. The first fetch takes about six minutes, since Wikipedia
+  makes a build wait between asks, and one that's stopped carries on where it was.
 - `node scripts/coverage.mjs` measures the share of land with a border. It reads the countries' outlines from How Big?, a project
   next to this folder, or from a GeoJSON file given to it.
 - Adding OpenHistoricalMap's other levels or finer tiles, or all of Cliopatria, was measured to add a point at most.

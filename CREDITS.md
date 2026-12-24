@@ -42,6 +42,12 @@ Another 112 lines, round Australia and Papua New Guinea, are tagged CC BY 4.0 th
 [Wikidata](https://www.wikidata.org), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Land areas are measured with
 [Natural Earth](https://www.naturalearthdata.com)'s coasts and lakes (public domain).
 
+## The histories
+
+The short histories in the drawer are the opening sentences of [English Wikipedia](https://en.wikipedia.org)'s articles, by their
+contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were changed: shortened, and pronunciations and
+names in other scripts left out. Each links to its article, whose history lists its authors. The texts stay under CC BY-SA 4.0.
+
 ## The map
 
 [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), ©

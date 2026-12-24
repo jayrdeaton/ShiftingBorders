@@ -1,13 +1,18 @@
 // Builds data/facts.json: what Wikidata (CC0) says about each state and people in data/borders.json, for the drawer. An outline
 // is matched by the Wikidata item its own source gives it, and one from historical-basemaps, which gives none, by its name's
-// English Wikipedia article, kept only if that's about a state or a people. Answers are kept in .facts; delete it to ask again.
+// English Wikipedia article, kept only if that's about a state or a people. The short history is from the item's English Wikipedia
+// article (CC BY-SA 4.0). Answers are kept in .facts; delete it to ask again.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { shortHistory } from './history.mjs'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const KEPT = join(ROOT, '.facts')
 const HEADERS = { 'user-agent': 'map-data-build/1.0' }
+// How long to wait between two asks for articles.
+const INTRODUCTION_WAIT_MS = 3000
 mkdirSync(KEPT, { recursive: true })
 
 const kept = async (name, get) => {
@@ -154,7 +159,27 @@ for (const [i, id] of items.entries()) {
   facts[id] = Object.fromEntries(Object.entries(fact).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)))
 }
 
+// The start of each article. Twenty at a time is the most it gives, and it makes a build wait between them, so each answer is
+// kept as it comes and a build that's stopped carries on from there.
+const INTRODUCTIONS = join(KEPT, 'introductions.json')
+const introductions = existsSync(INTRODUCTIONS) ? JSON.parse(readFileSync(INTRODUCTIONS, 'utf8')) : {}
+const missing = [...new Set(Object.values(facts).flatMap(({ article }) => (article && introductions[article] === undefined ? article : [])))]
+for (const [i, part] of chunks(missing, 20).entries()) {
+  if (i > 0) await wait(INTRODUCTION_WAIT_MS)
+  const { query } = await api('en.wikipedia.org', { action: 'query', prop: 'extracts', exintro: '1', explaintext: '1', exlimit: '20', redirects: '1', titles: part.join('|') })
+  const texts = new Map(query.pages.map(({ title, extract }) => [title, extract]))
+  const to = new Map([...(query.normalized ?? []), ...(query.redirects ?? [])].map((one) => [one.from, one.to]))
+  for (const title of part) {
+    let at = title
+    for (let k = 0; k < 4 && to.has(at); k++) at = to.get(at)
+    introductions[title] = texts.get(at) ?? ''
+  }
+  writeFileSync(INTRODUCTIONS, JSON.stringify(introductions))
+  console.log(`${Math.min((i + 1) * 20, missing.length)} of ${missing.length} articles`)
+}
+for (const fact of Object.values(facts)) if (fact.article) fact.history = shortHistory(introductions[fact.article] ?? '')
+
 writeFileSync(join(ROOT, 'data/facts.json'), JSON.stringify({ items: items.map((id) => (facts[id] ? id : 0)), facts }))
 const has = (key) => Object.values(facts).filter((one) => one[key]).length
 console.log(`${items.filter((id) => facts[id]).length} of ${territories.length} outlines matched, ${Object.keys(facts).length} items (${refused} refused), ${given.filter(Boolean).length} by their source's own link`)
-console.log(['about', 'capital', 'ruler', 'government', 'language', 'faith', 'people', 'began', 'before', 'after', 'article'].map((key) => `${key} ${has(key)}`).join(', '))
+console.log(['about', 'history', 'capital', 'ruler', 'government', 'language', 'faith', 'people', 'began', 'before', 'after', 'article'].map((key) => `${key} ${has(key)}`).join(', '))

@@ -1,5 +1,5 @@
 import { TouchableRipple } from '@rific/feedback-press'
-import { type ReactNode, useMemo } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
 import { Text, useTheme } from 'react-native-paper'
@@ -11,6 +11,9 @@ import { type BorderFile, LAST_YEAR } from './territories'
 const LARGEST = 8
 // Faded in over this much of the drawer's rise, so none of it shows in the closed drawer's foot.
 const FADE_IN = 32
+// A history longer than this is cut to so many lines until it's asked for, so the facts under it show.
+const SHORT_HISTORY = 280
+const HISTORY_LINES = 5
 // Where approximate borders come from (Territory's `x`).
 const SOURCES = { 1: 'Cliopatria', 2: 'historical-basemaps' }
 
@@ -37,6 +40,40 @@ function Row({ left, right, on, onPress }: { left: string; right: string; on?: b
         </Text>
       </View>
     </TouchableRipple>
+  )
+}
+
+// The start of the territory's Wikipedia article, with the link and license it asks for.
+function Article({ title, history }: { title: string; history?: string }) {
+  const { colors } = useTheme()
+  const [whole, setWhole] = useState(false)
+  const link = [styles.link, { color: colors.primary }]
+  return (
+    <View style={styles.article}>
+      {history && (
+        <Text variant='bodyMedium' numberOfLines={whole || history.length <= SHORT_HISTORY ? undefined : HISTORY_LINES}>
+          {history}
+        </Text>
+      )}
+      <View style={styles.links}>
+        {history && history.length > SHORT_HISTORY && (
+          <Text variant='bodyMedium' style={link} accessibilityRole='button' onPress={() => setWhole(!whole)}>
+            {whole ? 'Show less' : 'Show more'}
+          </Text>
+        )}
+        <Text variant='bodyMedium' style={link} accessibilityRole='link' onPress={() => Linking.openURL(`https://en.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`)}>
+          Read it on Wikipedia
+        </Text>
+      </View>
+      {history && (
+        <Text variant='bodySmall' style={{ color: colors.onSurfaceVariant }}>
+          Shortened from the article,{' '}
+          <Text variant='bodySmall' style={[styles.link, { color: colors.onSurfaceVariant }]} accessibilityRole='link' onPress={() => Linking.openURL('https://creativecommons.org/licenses/by-sa/4.0/')}>
+            CC BY-SA 4.0
+          </Text>
+        </Text>
+      )}
+    </View>
   )
 }
 
@@ -75,6 +112,7 @@ export function Details({ file, year, shown, selected, asked, history, unit, hei
             Its borders and dates are approximate, from {SOURCES[territory.x]}.
           </Text>
         )}
+        {details?.article && <Article key={details.article} title={details.article} history={details.history} />}
         {details && details.rows.length > 0 && (
           <View style={styles.rows}>
             {details.rows.map(({ label, value }) => (
@@ -88,11 +126,6 @@ export function Details({ file, year, shown, selected, asked, history, unit, hei
               </View>
             ))}
           </View>
-        )}
-        {details?.article && (
-          <Text variant='bodyMedium' style={[styles.link, { color: colors.primary }]} accessibilityRole='link' onPress={() => Linking.openURL(`https://en.wikipedia.org/wiki/${encodeURIComponent(details.article!.replaceAll(' ', '_'))}`)}>
-            Read more on Wikipedia
-          </Text>
         )}
         {asked && history.length > 0 && (
           <View>
@@ -116,12 +149,14 @@ export function Details({ file, year, shown, selected, asked, history, unit, hei
 }
 
 const styles = StyleSheet.create({
+  article: { gap: 4 },
   content: { gap: 10, paddingBottom: 12, paddingTop: 4 },
   fact: { flexDirection: 'row', gap: 12 },
   grow: { flex: 1 },
   heading: { letterSpacing: 2, marginBottom: 4 },
   label: { width: 108 },
   link: { textDecorationLine: 'underline' },
+  links: { columnGap: 20, flexDirection: 'row', flexWrap: 'wrap' },
   press: { borderRadius: 8, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
   pressRow: { flexDirection: 'row', gap: 12 },
   rows: { gap: 4 }

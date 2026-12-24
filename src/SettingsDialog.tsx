@@ -22,7 +22,13 @@ const CREDITS: { title: string; links: [string, string][] }[] = [
       ['historical-basemaps', 'https://github.com/aourednik/historical-basemaps']
     ]
   },
-  { title: 'Facts', links: [['Wikidata', 'https://www.wikidata.org']] },
+  {
+    title: 'Facts and histories',
+    links: [
+      ['Wikidata', 'https://www.wikidata.org'],
+      ['Wikipedia (CC BY-SA 4.0)', 'https://en.wikipedia.org']
+    ]
+  },
   {
     title: 'Map',
     links: [
