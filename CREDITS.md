@@ -1,7 +1,7 @@
 # Credits
 
-The borders in `public/borders.json` come from the sources below. All of them were changed: simplified, cut to the land the ones
-before them leave blank, and joined into one file.
+The borders (`data/borders.json`, `assets/borders.db` and `public/territories.json`) come from the sources below. All of them were changed: simplified, cut to the land the ones
+before them leave blank, and joined together.
 
 ## Cliopatria
 
@@ -36,6 +36,11 @@ About 1,570 of the 34,600 lines came from sources with their own terms, as tagge
 - National Hydrography Dataset, US Geological Survey
 
 Another 112 lines, round Australia and Papua New Guinea, are tagged CC BY 4.0 there without naming a source.
+
+## The facts
+
+[Wikidata](https://www.wikidata.org), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Land areas are measured with
+[Natural Earth](https://www.naturalearthdata.com)'s coasts and lakes (public domain).
 
 ## The map
 

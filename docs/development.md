@@ -4,8 +4,14 @@
 
 ## Data
 
-- Downloads are kept in `.tiles`, `.cliopatria` and `.basemaps`. `node scripts/build-borders.mjs --no-gpl` builds without
-  historical-basemaps, the GPL-3.0 source; its credit in `App.tsx` would go as well.
+- `npm run data:build` runs three steps: `build-borders.mjs` (the outlines, `data/borders.json`), `build-facts.mjs` (`data/facts.json`)
+  and `pack.mjs`, which makes the app's two files from them, `assets/borders.db` and `public/territories.json`. `npm run data:pack`
+  runs the last alone.
+- Downloads are kept in `.tiles`, `.cliopatria`, `.basemaps`, `.facts` and `.land`. `node scripts/build-borders.mjs --no-gpl` builds
+  without historical-basemaps, the GPL-3.0 source; its credit in `SettingsDialog.tsx` would go as well.
+- An outline finds its Wikidata item by OpenHistoricalMap's own tag, Cliopatria's id, or the English Wikipedia article of its name.
+  Items that aren't a state or a people (battles, languages) are refused. Wikidata's API turns away more than a few requests
+  at once, so labels come from its query service.
 - `node scripts/coverage.mjs` measures the share of land with a border. It reads the countries' outlines from How Big?, a project
   next to this folder, or from a GeoJSON file given to it.
 - Adding OpenHistoricalMap's other levels or finer tiles, or all of Cliopatria, was measured to add a point at most.
@@ -14,27 +20,30 @@
 - OpenHistoricalMap's tiles leave out license tags, so they were looked up for these outlines and their lines on 2026-12-23
   (CREDITS.md). Look again after building from newer tiles.
 
-## The slider
+## The map
 
-Each year hands the map that year's outlines alone. `?method=filter` gives it all of them once and filters by year instead:
-it fell seconds behind a fast drag. `scripts/slider-check.js` compares the two and checks the map ends on the year shown.
+The borders of every year are vector tiles in one file (PMTiles, zooms 0 to 3, named `.db` as Metro takes that ending as an asset),
+and a year is a filter on their dates. The app used to hand the map each year's outlines as GeoJSON, about 4.3 MB of text a year,
+and held every outline itself: on an iPhone 12, iOS closed it for using over 2 GB (2026-12-23). Now the app holds the names, dates
+and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.ts`).
+
+- `src/aging.ts` has the old map's look: how brown, how much paper, and the year it's gone by.
+- Every layer over the map is in the tiles, the old paper too: MapLibre Native puts the app's own GeoJSON layers over all of them,
+  the names with them.
+- The hidden `lettering` layer works round a maplibre-gl bug that left an old year's names up.
 
 ## On the iOS simulator
 
 `npx expo prebuild -p ios` (from a shell with a UTF-8 `LANG`), then `npm run ios`. `scripts/swap-ios-js.sh` puts new JavaScript
-into a build kept in `.derived` without building the native code again. `EXPO_PUBLIC_CHECK=1` as the JavaScript is bundled adds
-a Check button that times the slider, and a button to change method.
+into a build kept in `.derived` without building the native code again.
 
-Measured 2026-12-23 on an iPhone 18 Pro simulator, on a very busy Mac, so slower than it should be:
+Measured 2026-12-24 on an iPhone 18 Pro simulator with a Release build, playing from 1502 to 1979 in about a minute on a busy Mac:
 
-|                                          | Swap (the default) | Filter    |
-| ---------------------------------------- | ------------------ | --------- |
-| JavaScript, median frame of a fast sweep | 46 ms              | 17 ms     |
-| Map still changing after a 3 s drag ends | 0.03 s             | 0.07 s    |
-| Blank globe at launch                    | about 0.5 s        | about 5 s |
+- Memory: 157 MB at launch, 188 MB at most.
+- About 43 frames a second in a recording of the first seconds, the longest gap 0.13 s.
+- In headless Chrome, 1700 to 1800: 60 frames a second, no frame over 17 ms.
 
-An app should cut the borders into vector tiles beforehand and filter those, which ought to have the filter's smooth slider
-without its slow launch (not tried).
+Not measured on a phone yet.
 
 ## Icon
 

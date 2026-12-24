@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { feature } from 'topojson-client'
 
 const { Resvg } = createRequire(new URL('../../HexFleet/package.json', import.meta.url))('@resvg/resvg-js')
-const topo = JSON.parse(readFileSync('public/borders.json'))
+const topo = JSON.parse(readFileSync('data/borders.json'))
 const borders = feature(topo, topo.objects.borders).features.filter((f) => f.geometry)
 const land = JSON.parse(readFileSync(new URL('../../HowBig/src/data/countries-10m.json', import.meta.url))).features
 const at = (year) => borders.filter(({ properties: p }) => p.s <= year + 0.5 && p.e > year + 0.5).sort((a, b) => b.properties.a - a.properties.a)

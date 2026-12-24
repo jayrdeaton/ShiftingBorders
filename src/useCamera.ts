@@ -1,25 +1,72 @@
-import { type MapCamera, panCamera, type PinchBase, pinchBase, pinchCamera, unprojectFromScreen, useMapGlide, useWheel, worldCamera, zoomAround } from '@tastic/map'
-import { type RefObject, useState } from 'react'
+import { type LonLat, type MapCamera, panCamera, type PinchBase, pinchBase, pinchCamera, unprojectFromScreen, useMapGlide, useWheel, worldCamera, zoomAround } from '@tastic/map'
+import { lerpCamera, type MapProjection, projectToScreen } from '@tastic/map/geo'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { View } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
-import { useSharedValue } from 'react-native-reanimated'
+import { cancelAnimation, useAnimatedReaction, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 
 const PIXELS_PER_ZOOM = 300
-const START_LON_LAT: [number, number] = [15, 35]
+const START_LON_LAT: LonLat = [15, 35]
+const MOVE_MS = 350
+// How close to the drawer or the screen's edge a spot may be before the map turns to it.
+const CLEAR = 40
 
-// The globe's camera, which sits clear of the panel (`covered` points at the foot of the screen): a drag pans and glides, a pinch or the wheel zooms, and a tap is handed on as a place.
-export function useCamera(layer: RefObject<View | null>, width: number, height: number, covered: number, onTap: (lon: number, lat: number) => void) {
-  const [startCamera] = useState<MapCamera>(() => ({ ...worldCamera(width, height - covered, 'globe'), center: START_LON_LAT, offset: { x: 0, y: -covered / 2 } }))
+type Options = { layer: RefObject<View | null>; width: number; height: number; covered: number; projection: MapProjection; spot: LonLat | null; onTap: (at: LonLat) => void }
+
+// The map's camera, which sits clear of the drawer (`covered` points at the foot of the screen): a drag pans and glides, a pinch or
+// the wheel zooms, and a tap is handed on as a place.
+export function useCamera({ layer, width, height, covered, projection, spot, onTap }: Options) {
+  const offsetOf = (foot: number) => ({ x: 0, y: -foot / 2 })
+  const [startCamera] = useState<MapCamera>(() => ({ ...worldCamera(width, projection === 'globe' ? height - covered : height, projection), center: START_LON_LAT, offset: offsetOf(covered) }))
   const camera = useSharedValue(startCamera)
   const from = useSharedValue(startCamera)
   const base = useSharedValue<PinchBase | null>(null)
-  const { glide, stop } = useMapGlide(camera)
+  const { glide, stop: stopGlide } = useMapGlide(camera)
+
+  // The map moves with the drawer, and turns to the spot if it would be under it.
+  const move = useSharedValue<{ from: MapCamera; to: MapCamera } | null>(null)
+  const moved = useSharedValue(0)
+  useAnimatedReaction(
+    () => moved.value,
+    (share) => {
+      const now = move.get()
+      if (now) camera.set(share === 1 ? now.to : { ...lerpCamera(now.from, now.to, share), offset: { x: 0, y: now.from.offset!.y + (now.to.offset!.y - now.from.offset!.y) * share } })
+    }
+  )
+  const stop = () => {
+    'worklet'
+    stopGlide()
+    // The rest of the drawer's move at once, or the map would stay half under it.
+    const now = move.get()
+    if (now) camera.set({ ...camera.get(), offset: now.to.offset })
+    cancelAnimation(moved)
+    move.set(null)
+  }
+  const last = useRef({ covered, spot })
+  useEffect(() => {
+    if (last.current.covered === covered && last.current.spot === spot) return
+    last.current = { covered, spot }
+    const now = camera.get()
+    const to = { ...now, offset: { x: 0, y: -covered / 2 } }
+    if (spot) {
+      const { x, y } = projectToScreen({ ...to, width, height }, spot[0], spot[1])
+      if (x < CLEAR || x > width - CLEAR || y < CLEAR || y > height - covered - CLEAR) to.center = spot
+    }
+    if (to.offset.y === now.offset?.y && to.center === now.center) return
+    stopGlide()
+    moved.set(0)
+    move.set({ from: { ...now, offset: now.offset ?? { x: 0, y: 0 } }, to })
+    moved.set(withTiming(1, { duration: MOVE_MS }))
+  }, [covered, spot, width, height, camera, move, moved, stopGlide])
 
   const pan = Gesture.Pan()
     .maxPointers(1)
-    .onBegin(() => stop())
-    .onStart(() => from.set(camera.get()))
+    .onBegin(() => stopGlide())
+    .onStart(() => {
+      stop()
+      from.set(camera.get())
+    })
     .onUpdate((e) => camera.set(panCamera(from.get(), e.translationX, e.translationY, height)))
     .onEnd((e) => glide(from.get(), e.translationX, e.translationY, e.velocityX, e.velocityY, height))
   const pinch = Gesture.Pinch()
@@ -33,9 +80,7 @@ export function useCamera(layer: RefObject<View | null>, width: number, height: 
       else camera.set(pinchCamera(start, e.focalX, e.focalY, e.scale, width, height))
     })
   const tap = Gesture.Tap().onEnd((e, success) => {
-    if (!success) return
-    const [lon, lat] = unprojectFromScreen({ ...camera.get(), width, height }, e.x, e.y)
-    scheduleOnRN(onTap, lon, lat)
+    if (success) scheduleOnRN(onTap, unprojectFromScreen({ ...camera.get(), width, height }, e.x, e.y))
   })
 
   useWheel(layer, (x, y, pixels) => {

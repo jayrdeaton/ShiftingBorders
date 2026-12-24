@@ -24,7 +24,9 @@
       },
       "supportsTablet": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIStatusBarStyle": "UIStatusBarStyleLightContent",
+        "UIViewControllerBasedStatusBarAppearance": false
       }
     },
     "android": {
@@ -46,7 +48,8 @@
           }
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-font"
     ],
     "web": {
       "bundler": "metro",
@@ -57,6 +60,7 @@
       "eas": {
         "projectId": "9a849ee3-1bfa-4e2f-9d66-a9e0180f0723"
       }
-    }
+    },
+    "userInterfaceStyle": "automatic"
   }
 }

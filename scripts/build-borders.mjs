@@ -1,4 +1,4 @@
-// Builds public/borders.json: every country-level territory OpenHistoricalMap has from FROM_YEAR on, with its dates, as
+// Builds data/borders.json, which pack.mjs makes the app's files from: every country-level territory OpenHistoricalMap has from FROM_YEAR on, with its dates, as
 // one TopoJSON (borders shared between versions are stored once). It reads OpenHistoricalMap's own boundary tiles for the
 // whole world at ZOOM, kept in .tiles so a rebuild doesn't ask for them again: far too heavy for an app to read live (54 MB).
 // A real app would build from OpenHistoricalMap's planet file instead: finer, and with each object's license tag, which the
@@ -192,7 +192,7 @@ async function main() {
     const { p } = found.get(id)
     const largest = polygons.reduce((a, b) => (Math.abs(area2(b[0])) > Math.abs(area2(a[0])) ? b : a))
     const at = polylabel(largest, 2)
-    return [{ grid: polygons, n: p.name_en ?? p.name ?? 'Unnamed', s: p.start_decdate, e: p.end_decdate ?? 9999, from: String(p.start_date), to: p.end_date === undefined ? undefined : String(p.end_date), a: Math.abs(area2(largest[0])) / 2, at: [lon(at[0]), lat(at[1])].map((v) => +v.toFixed(2)) }]
+    return [{ grid: polygons, o: -id, n: p.name_en ?? p.name ?? 'Unnamed', s: p.start_decdate, e: p.end_decdate ?? 9999, from: String(p.start_date), to: p.end_date === undefined ? undefined : String(p.end_date), a: Math.abs(area2(largest[0])) / 2, at: [lon(at[0]), lat(at[1])].map((v) => +v.toFixed(2)) }]
   })
   step('names placed')
   const world = { width, lon, lat, fromYear: FROM_YEAR }
@@ -214,7 +214,7 @@ async function main() {
   const small = topology({ borders: (await import('topojson-client')).feature(topo, topo.objects.borders) }, 1e5)
   step('packed')
   const text = JSON.stringify(small)
-  mkdirSync(join(ROOT, 'public'), { recursive: true })
-  writeFileSync(join(ROOT, 'public/borders.json'), text)
+  mkdirSync(join(ROOT, 'data'), { recursive: true })
+  writeFileSync(join(ROOT, 'data/borders.json'), text)
   console.log(`${features.length} written, ${(text.length / 1e6).toFixed(1)} MB, ${(gzipSync(text).length / 1e6).toFixed(1)} MB gzipped, ${small.arcs.length} arcs, ${small.arcs.reduce((n, arc) => n + arc.length, 0)} points`)
 }

@@ -1,40 +1,65 @@
-import type { LonLat } from '@tastic/map'
-import { useEffect, useMemo, useState } from 'react'
-import { Linking, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { Drawer } from '@rific/drawer'
+import type { LonLat } from '@tastic/map/geo'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { useSharedValue } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSelector } from 'react-redux'
 
-import { BorderMap, type Method } from './BorderMap'
-import { type Border, changesByYear, FIRST_YEAR, formatDates, isOn, LAST_YEAR, loadBorders, territoryAt } from './borders'
-import { Button, Timeline } from './Timeline'
-import { useSliderCheck } from './useSliderCheck'
+import { BorderMap } from './BorderMap'
+import { Details } from './Details'
+import { historyOf, holderIn } from './facts'
+import { MapButton } from './MapButton'
+import { Providers } from './Providers'
+import type { RootState } from './redux/store'
+import { SettingsDialog } from './SettingsDialog'
+import { holdersOf, readyTaps } from './tapped'
+import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders } from './territories'
+import { Timeline } from './Timeline'
 
 const START_YEAR = 1914
-const CHECKING = process.env.EXPO_PUBLIC_CHECK === '1'
 const PLAY_MS = 120
-// Clear of an iPhone's home indicator.
-const PANEL_MARGIN = Platform.OS === 'web' ? 12 : 30
+// The least room under the timeline, where there's no home indicator.
+const MIN_FOOT = 12
+const MAX_DETAILS = 340
+const DETAILS_SHARE = 0.4
 
-// '?method=filter' puts the years on the map the other way (BorderMap), and '?year=1700' opens on a year.
+// '?year=1700' opens on a year.
 const query = new URLSearchParams(Platform.OS === 'web' ? window.location.search : '')
-const START_METHOD: Method = query.get('method') === 'filter' ? 'filter' : 'swap'
 const clampYear = (year: number) => Math.min(LAST_YEAR, Math.max(FIRST_YEAR, year))
 
 export function App() {
+  return (
+    <Providers>
+      <Home />
+    </Providers>
+  )
+}
+
+function Home() {
   const { width, height } = useWindowDimensions()
-  const [borders, setBorders] = useState<Border[] | null>(null)
-  // The panel's height with its margins, measured before the map is made, so the globe is framed above it.
-  const [covered, setCovered] = useState(0)
+  const insets = useSafeAreaInsets()
+  const { areaUnit, mapColor, mapView, names } = useSelector((state: RootState) => state.settings)
+  const [file, setFile] = useState<BorderFile | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [year, setYear] = useState(() => clampYear(Number(query.get('year')) || START_YEAR))
   const [playing, setPlaying] = useState(false)
-  const [method, setMethod] = useState(START_METHOD)
-  const [names, setNames] = useState(true)
-  // The spot tapped, not the territory, so the card follows whoever holds it as the years go by.
-  const [spot, setSpot] = useState<LonLat | null>(null)
+  const [open, setOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  // The timeline's height, measured before the map is made, so the globe is framed above it.
+  const [timelineHeight, setTimelineHeight] = useState(0)
+  // The spot tapped and all who ever held it, so the drawer follows whoever does as the years go by.
+  const [asked, setAsked] = useState<{ spot: LonLat; holders: number[] } | null>(null)
 
   useEffect(() => {
-    loadBorders().then(setBorders, (reason: Error) => setError(reason.message))
+    loadBorders().then(setFile, (reason: Error) => setError(reason.message))
   }, [])
+  // The borders are unpacked for the first tap once the app has settled.
+  useEffect(() => {
+    if (!file) return
+    const timer = setTimeout(() => readyTaps(file), 1500)
+    return () => clearTimeout(timer)
+  }, [file])
 
   useEffect(() => {
     if (!playing) return
@@ -43,86 +68,65 @@ export function App() {
   }, [playing])
   if (playing && year === LAST_YEAR) setPlaying(false)
 
-  // The same array while nothing changes from one year to the next, so the map isn't handed the same outlines again.
-  const on = useMemo(() => borders?.flatMap((border, i) => (isOn(border.properties, year) ? [i] : [])).join() ?? '', [borders, year])
-  const shown = useMemo(() => (borders && on ? on.split(',').map((i) => borders[Number(i)]) : []), [borders, on])
-  const changes = useMemo(() => (borders ? changesByYear(borders) : []), [borders])
-  const selected = useMemo(() => (spot ? territoryAt(shown, spot) : null), [shown, spot])
+  const shown = useMemo(() => file?.territories.flatMap((one, i) => (isOn(one, year) ? [i] : [])) ?? [], [file, year])
+  const changes = useMemo(() => (file ? changesByYear(file.territories) : []), [file])
+  const history = useMemo(() => (file && asked ? historyOf(file, asked.holders) : []), [file, asked])
+  const selected = file && asked ? holderIn(file.territories, asked.holders, year) : undefined
 
+  // How far the drawer is from open, which the facts fade by.
+  const offset = useSharedValue(height)
+  const close = useCallback(() => {
+    setOpen(false)
+    setAsked(null)
+  }, [])
+  const ask = useCallback(
+    (spot: LonLat) => {
+      if (!file) return
+      const holders = holdersOf(file, spot)
+      // The open sea.
+      if (holders.length === 0) return close()
+      setAsked({ spot, holders })
+      setOpen(true)
+    },
+    [file, close]
+  )
   const choose = (next: number) => {
     setPlaying(false)
     setYear(clampYear(next))
   }
-  // For scripts/slider-check.js, in development alone.
-  useEffect(() => {
-    if (__DEV__) (globalThis as { __setYear?: (next: number) => void }).__setYear = choose
-  })
-  const check = useSliderCheck(setYear, setMethod, setNames)
   const play = () => {
     if (year === LAST_YEAR) setYear(FIRST_YEAR)
     setPlaying(!playing)
   }
 
+  const foot = Math.max(MIN_FOOT, insets.bottom)
+  const peek = timelineHeight + foot
+  const detailsHeight = Math.round(Math.min(MAX_DETAILS, height * DETAILS_SHARE))
+  const covered = open ? timelineHeight + detailsHeight + foot : peek
+
   return (
-    <GestureHandlerRootView style={styles.page}>
-      {borders && covered > 0 && <BorderMap borders={borders} shown={shown} year={year} method={method} names={names} selected={selected} onTap={setSpot} width={width} height={height} covered={covered} />}
-      {!borders && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
-      {CHECKING && <Text style={styles.check}>{check.result}</Text>}
-      <View style={styles.panel} onLayout={(e) => setCovered(e.nativeEvent.layout.height + 2 * PANEL_MARGIN)}>
-        <View style={styles.info}>
-          <View style={styles.words}>
-            <Text style={styles.name} numberOfLines={1}>
-              {selected ? selected.properties.n : spot ? 'Nothing mapped here' : 'Tap a place'}
-            </Text>
-            <Text style={styles.dates} numberOfLines={1}>
-              {selected ? `${selected.properties.x ? 'Approximate borders' : 'These borders'}: ${formatDates(selected.properties)}` : `${shown.length} territories on the map`}
-            </Text>
+    <View style={styles.page}>
+      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={selected} spot={asked?.spot ?? null} onTap={ask} width={width} height={height} covered={covered} />}
+      {!file && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
+      <MapButton icon='cog' onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' style={[styles.settings, { top: insets.top + 4 }]} />
+      <Drawer side='bottom' open={open} onOpen={() => setOpen(true)} onClose={close} peek={Math.max(peek, 1)} pressToToggle='handle' contentDrag='peek' contentSize height={360} backdropOpacity={0} blockingBackdrop={false} translateOffset={offset}>
+        <View style={styles.sheet}>
+          <View style={styles.timeline} onLayout={(e) => setTimelineHeight(e.nativeEvent.layout.height)}>
+            <Timeline year={year} caption={file ? (selected === undefined ? `${shown.length} states and peoples` : file.territories[selected].n) : ''} changes={changes} playing={playing} onYear={choose} onPlay={play} />
           </View>
-          <Button label='Names' text='Names' on={names} onPress={() => setNames(!names)} />
+          {file && <Details file={file} year={year} shown={shown} selected={selected} asked={asked !== null} history={history} unit={areaUnit} height={detailsHeight} offset={offset} onYear={choose} onPick={(i) => ask(file.territories[i].at)} />}
+          <View style={{ height: foot }} />
         </View>
-        <Timeline year={year} changes={changes} playing={playing} onYear={choose} onPlay={play} onStep={(by) => choose(year + by)} />
-        {CHECKING && <Button label='Check' text='Check' onPress={check.run} />}
-        {CHECKING && <Button label='Method' text={`Method: ${method}`} onPress={() => setMethod(method === 'swap' ? 'filter' : 'swap')} />}
-        <Text style={styles.credit}>
-          Borders:{' '}
-          <Text style={styles.link} onPress={() => Linking.openURL('https://www.openhistoricalmap.org/copyright')}>
-            OpenHistoricalMap
-          </Text>
-          , dashed ones adapted from{' '}
-          <Text style={styles.link} onPress={() => Linking.openURL('https://github.com/Seshat-Global-History-Databank/cliopatria')}>
-            Cliopatria
-          </Text>{' '}
-          (
-          <Text style={styles.link} onPress={() => Linking.openURL('https://creativecommons.org/licenses/by/4.0/')}>
-            CC BY 4.0
-          </Text>
-          ) and{' '}
-          <Text style={styles.link} onPress={() => Linking.openURL('https://github.com/aourednik/historical-basemaps')}>
-            historical-basemaps
-          </Text>
-          . Map: OpenFreeMap, © OpenMapTiles,{' '}
-          <Text style={styles.link} onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>
-            © OpenStreetMap contributors
-          </Text>
-          .{' '}
-          <Text style={styles.link} onPress={() => Linking.openURL('https://github.com/jayrdeaton/ShiftingBorders/blob/main/CREDITS.md')}>
-            All credits and source code
-          </Text>
-        </Text>
-      </View>
-    </GestureHandlerRootView>
+      </Drawer>
+      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} />
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  check: { bottom: 330, color: '#ffffff', fontSize: 11, left: 12, position: 'absolute', right: 12 },
-  credit: { color: '#aab6c2', fontSize: 11 },
-  dates: { color: '#c6d0da', fontSize: 13 },
-  info: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  link: { textDecorationLine: 'underline' },
   message: { color: '#ffffff', fontSize: 16, left: 0, position: 'absolute', right: 0, textAlign: 'center', top: '40%' },
-  name: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
   page: { backgroundColor: '#000000', flex: 1, overflow: 'hidden' },
-  panel: { alignSelf: 'center', backgroundColor: 'rgba(18, 24, 31, 0.94)', borderRadius: 16, bottom: PANEL_MARGIN, gap: 8, maxWidth: 640, padding: 12, position: 'absolute', width: '96%' },
-  words: { flex: 1 }
+  settings: { position: 'absolute', right: 8 },
+  sheet: { alignSelf: 'center', maxWidth: 720, paddingHorizontal: 16, width: '100%' },
+  timeline: { paddingBottom: 4, paddingTop: 8 }
 })

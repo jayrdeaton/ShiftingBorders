@@ -1,4 +1,4 @@
-// How much of the world's land (Antarctica aside) has a territory on it, by year, from public/borders.json: 4,000 spots
+// How much of the world's land (Antarctica aside) has a territory on it, by year, from data/borders.json: 4,000 spots
 // spread evenly over the globe, those on today's land kept (How Big?'s outlines, or another GeoJSON handed in).
 import { readFileSync } from 'node:fs'
 
@@ -18,7 +18,7 @@ const holds = (one, x, y) => one.parts.some(({ rings, xs, ys }) => x >= xs[0] &&
 const land = JSON.parse(readFileSync(process.argv[2] ?? new URL('../../HowBig/src/data/countries-10m.json', import.meta.url), 'utf8'))
   .features.filter((one) => one.geometry)
   .map(boxed)
-const topo = JSON.parse(readFileSync(new URL('../public/borders.json', import.meta.url), 'utf8'))
+const topo = JSON.parse(readFileSync(new URL('../data/borders.json', import.meta.url), 'utf8'))
 const borders = feature(topo, topo.objects.borders)
   .features.filter((one) => one.geometry)
   .map(boxed)

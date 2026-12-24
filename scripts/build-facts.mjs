@@ -1,0 +1,160 @@
+// Builds data/facts.json: what Wikidata (CC0) says about each state and people in data/borders.json, for the drawer. An outline
+// is matched by the Wikidata item its own source gives it, and one from historical-basemaps, which gives none, by its name's
+// English Wikipedia article, kept only if that's about a state or a people. Answers are kept in .facts; delete it to ask again.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const KEPT = join(ROOT, '.facts')
+const HEADERS = { 'user-agent': 'map-data-build/1.0' }
+mkdirSync(KEPT, { recursive: true })
+
+const kept = async (name, get) => {
+  const file = join(KEPT, `${name}.json`)
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify(await get()))
+  return JSON.parse(readFileSync(file, 'utf8'))
+}
+const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
+const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+
+async function ask(url, init) {
+  for (let tries = 0; ; tries++) {
+    const response = await fetch(url, { ...init, headers: { ...HEADERS, ...init?.headers } })
+    if (response.ok) return response.json()
+    if (tries === 5) throw new Error(`${response.status} from ${new URL(url).host}`)
+    await wait(Number(response.headers.get('retry-after') ?? 5) * 1000 * (tries + 1))
+  }
+}
+const api = (host, params) => ask(`https://${host}/w/api.php`, { method: 'POST', body: new URLSearchParams({ format: 'json', formatversion: '2', ...params }) })
+
+const { objects } = JSON.parse(readFileSync(join(ROOT, 'data/borders.json'), 'utf8'))
+const territories = objects.borders.geometries.map(({ properties }) => properties)
+
+const ids = territories.flatMap(({ o }) => o ?? [])
+const tags = await kept('ohm-tags', async () => {
+  const found = {}
+  for (const part of chunks(ids, 600)) {
+    const { elements } = await ask('https://overpass-api.openhistoricalmap.org/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: `[out:json][timeout:120];rel(id:${part.join()});out tags;` }) })
+    for (const one of elements) found[one.id] = one.tags.wikidata
+  }
+  return found
+})
+
+const isItem = (id) => /^Q\d+$/.test(id ?? '')
+const given = territories.map(({ o, q }) => [q, tags[o]].find(isItem))
+// A name another outline gives an item for has that one.
+const byName = new Map()
+territories.forEach(({ n }, i) => given[i] && !byName.has(n) && byName.set(n, given[i]))
+const titles = [...new Set(territories.flatMap(({ n }, i) => (given[i] || byName.has(n) ? [] : n)))]
+const articles = await kept('articles', async () => {
+  const found = {}
+  for (const part of chunks(titles, 50)) {
+    const { query } = await api('en.wikipedia.org', { action: 'query', prop: 'pageprops', redirects: '1', titles: part.join('|') })
+    const to = new Map([...(query.normalized ?? []), ...(query.redirects ?? [])].map((one) => [one.from, one.to]))
+    const items = new Map(query.pages.flatMap((page) => (page.pageprops?.wikibase_item && page.pageprops.disambiguation === undefined ? [[page.title, page.pageprops.wikibase_item]] : [])))
+    for (const title of part) {
+      let at = title
+      for (let i = 0; i < 4 && to.has(at); i++) at = to.get(at)
+      if (items.has(at)) found[title] = items.get(at)
+    }
+  }
+  return found
+})
+
+const items = territories.map(({ n }, i) => given[i] ?? byName.get(n) ?? articles[n])
+const entities = await kept('entities', async () => {
+  const found = {}
+  for (const part of chunks([...new Set(items.filter(Boolean))], 50)) {
+    const got = await api('www.wikidata.org', { action: 'wbgetentities', ids: part.join('|'), props: 'claims|labels|descriptions|sitelinks', languages: 'en', sitefilter: 'enwiki' })
+    for (const [id, { claims, labels, descriptions, sitelinks }] of Object.entries(got.entities)) {
+      const wanted = Object.fromEntries(['P31', 'P36', 'P122', 'P35', 'P37', 'P38', 'P140', 'P571', 'P576', 'P1082', 'P1365', 'P1366'].flatMap((p) => (claims?.[p] ? [[p, claims[p]]] : [])))
+      found[id] = { claims: wanted, label: labels?.en?.value, about: descriptions?.en?.value, article: sitelinks?.enwiki?.title }
+    }
+  }
+  return found
+})
+
+const valueOf = (claim) => claim.mainsnak?.datavalue?.value
+const yearOf = (value) => {
+  const found = /^([+-])(\d+)-/.exec(value?.time ?? '')
+  return found && value.precision >= 9 ? Number(found[1] + found[2]) : undefined
+}
+const linked = new Set(
+  Object.values(entities).flatMap(({ claims }) =>
+    Object.values(claims)
+      .flat()
+      .flatMap((claim) => valueOf(claim)?.id ?? [])
+  )
+)
+// All at once from the query service: the API limits how often it's asked.
+const labels = await kept('labels', async () => {
+  const found = {}
+  for (const part of chunks([...linked], 3000)) {
+    const query = `SELECT ?item ?en ?mul WHERE { VALUES ?item { ${part.map((id) => `wd:${id}`).join(' ')} } OPTIONAL { ?item rdfs:label ?en FILTER(LANG(?en) = "en") } OPTIONAL { ?item rdfs:label ?mul FILTER(LANG(?mul) = "mul") } }`
+    const { results } = await ask('https://query.wikidata.org/sparql', { method: 'POST', headers: { accept: 'application/sparql-results+json' }, body: new URLSearchParams({ query }) })
+    for (const { item, en, mul } of results.bindings) found[item.value.split('/').at(-1)] = en?.value ?? mul?.value
+  }
+  return found
+})
+
+const STATE = /state|country|empire|kingdom|republic|khanate|sultanate|emirate|caliphate|dynasty|duchy|principality|colony|protectorate|territory|confederation|chiefdom|tribe|people|ethnic|polity|monarchy|dominion|shogunate|viceroyalty|civilization|indigenous|nation|mandate|imamate|city-state|union|culture|voivod|hordes?|region|province|captaincy|dependency/i
+// What an outline's own source can link to that isn't the state itself.
+const OTHER = /battle|siege|invasion|war$|disambiguation|language|dialect|aspect of history|Wikimedia|family name|album|film|treaty/i
+const best = (claims = []) => claims.filter((claim) => claim.rank !== 'deprecated' && valueOf(claim))
+// A list of [name, from, to], the years left out where Wikidata has none.
+const dated = (claims) =>
+  best(claims).flatMap((claim) => {
+    const name = labels[valueOf(claim).id]
+    const [from, to] = ['P580', 'P582'].map((p) => yearOf(claim.qualifiers?.[p]?.[0]?.datavalue?.value))
+    return name ? [[name, from ?? null, to ?? null]] : []
+  })
+const names = (claims) => [...new Set(best(claims).flatMap((claim) => labels[valueOf(claim).id] ?? []))]
+// None at all where there are many, as any few of them would mislead.
+const few = (claims) => (names(claims).length > 3 ? [] : names(claims))
+
+const facts = {}
+let refused = 0
+for (const [i, id] of items.entries()) {
+  if (!id || facts[id] || !entities[id]) continue
+  const { claims, about, article } = entities[id]
+  const kinds = names(claims.P31)
+  const isState = kinds.some((kind) => STATE.test(kind))
+  if (given[i] || byName.has(territories[i].n) ? !isState && kinds.some((kind) => OTHER.test(kind)) : !isState || OTHER.test(about ?? '')) {
+    refused++
+    continue
+  }
+  const began = best(claims.P571)
+    .map((claim) => yearOf(valueOf(claim)))
+    .filter((year) => year !== undefined)
+  const ended = best(claims.P576)
+    .map((claim) => yearOf(valueOf(claim)))
+    .filter((year) => year !== undefined)
+  const people = best(claims.P1082).flatMap((claim) => {
+    const year = yearOf(claim.qualifiers?.P585?.[0]?.datavalue?.value)
+    return year >= 1450 ? [[year, Math.round(Number(valueOf(claim).amount))]] : []
+  })
+  const rulers = dated(claims.P35).filter(([, from]) => from !== null)
+  const fact = {
+    about,
+    article,
+    began: began.length ? Math.min(...began) : undefined,
+    ended: ended.length ? Math.max(...ended) : undefined,
+    capital: dated(claims.P36),
+    ruler: rulers,
+    government: dated(claims.P122),
+    language: names(claims.P37).slice(0, 3),
+    money: dated(claims.P38),
+    faith: names(claims.P140).slice(0, 3),
+    // One count for every few years, whole.
+    people: people.sort((a, b) => a[0] - b[0]).filter(([year], k, all) => k === all.length - 1 || Math.floor(all[k + 1][0] / 5) > Math.floor(year / 5)),
+    before: few(claims.P1365),
+    after: few(claims.P1366)
+  }
+  facts[id] = Object.fromEntries(Object.entries(fact).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)))
+}
+
+writeFileSync(join(ROOT, 'data/facts.json'), JSON.stringify({ items: items.map((id) => (facts[id] ? id : 0)), facts }))
+const has = (key) => Object.values(facts).filter((one) => one[key]).length
+console.log(`${items.filter((id) => facts[id]).length} of ${territories.length} outlines matched, ${Object.keys(facts).length} items (${refused} refused), ${given.filter(Boolean).length} by their source's own link`)
+console.log(['about', 'capital', 'ruler', 'government', 'language', 'faith', 'people', 'began', 'before', 'after', 'article'].map((key) => `${key} ${has(key)}`).join(', '))

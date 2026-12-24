@@ -1,97 +1,110 @@
-import { GROUNDS, groundSpace, groundStyle, type LonLat, MAP_INK, type MapLayer, type MapSource, MapSurface, NO_FEATURES, terrainSources, useMapStyle, useSeaFloor, withoutBoundaries, withoutLabels, withoutRoads } from '@tastic/map'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { canDrawNames, type GroundName, GROUNDS, groundSpace, groundStyle, type LonLat, MAP_INK, type MapLayer, type MapSource, MapSurface, terrainSources, useMapStyle, useSeaFloor, withoutBoundaries, withoutLabels, withoutRoads } from '@tastic/map'
+import type { MapProjection } from '@tastic/map/geo'
+import { useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 
-import { type Border, isOn, letterBlocks, momentOf } from './borders'
+import { agedColors, paintingOf, PAPER, paperOf } from './aging'
+import { letterBlocks, momentOf, type Territory } from './territories'
+import { useBorderTiles } from './useBorderTiles'
 import { useCamera } from './useCamera'
 
-const GROUND = GROUNDS.vivid
-const SPACE = groundSpace(GROUND)
-// Twelve colors, so neighbors can always differ (the build script picks each territory's).
-const COLORS = ['#d1495b', '#3a7ca5', '#edae49', '#5b8e3e', '#8e5ea2', '#e07a3f', '#2a9d8f', '#b5651d', '#6c7fd8', '#c2577e', '#8a9a2b', '#5f6b7a']
-const FILL: MapLayer['paint'] = { 'fill-color': ['match', ['get', 'c'], ...COLORS.flatMap((color, i) => [i, color]), '#888888'] as never, 'fill-opacity': ['match', ['coalesce', ['get', 'x'], 0], 1, 0.4, 2, 0.3, 0.55] as never, 'fill-antialias': false }
-const LINE: MapLayer['paint'] = { 'line-color': MAP_INK.text, 'line-width': 0.8, 'line-opacity': 0.75 }
-// Approximate borders (Territory's `x`) are dashed, over a paler fill.
-const DASHED: MapLayer['paint'] = { ...LINE, 'line-dasharray': [4, 3] }
-const APPROXIMATE = ['has', 'x']
+const TILES = 'borders'
 // Under the water, so a claim over the sea doesn't show and coasts are the map's own.
 const UNDER = 'water'
 const NAME_FONT = ['Noto Sans Bold']
-const NAMES_REST_MS = 600
 
-// How a year is put on the map, to compare on the slider: 'swap' hands the map that year's outlines alone, 'filter' gives it
-// every outline once and changes the layers' filter.
-export type Method = 'swap' | 'filter'
+type Props = {
+  territories: readonly Territory[]
+  year: number
+  names: boolean
+  ground: GroundName
+  projection: MapProjection
+  selected: number | undefined
+  // The spot asked about, kept in sight as the drawer rises.
+  spot: LonLat | null
+  onTap: (at: LonLat) => void
+  width: number
+  height: number
+  // How much of the foot of the screen the drawer covers.
+  covered: number
+}
 
-type Props = { borders: readonly Border[]; shown: readonly Border[]; year: number; method: Method; names: boolean; selected: Border | null; onTap: (at: LonLat) => void; width: number; height: number; covered: number }
-
-const collect = (features: readonly GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: features as GeoJSON.Feature[] })
-
-export function BorderMap({ borders, shown, year, method, names, selected, onTap, width, height, covered }: Props) {
-  const fetched = useMapStyle(false, GROUND.land)
+// The map holds the borders of every year at once, as tiles, and shows a year's by a filter, so nothing is sent to it as the
+// years go by.
+export function BorderMap({ territories, year, names, ground: groundName, projection, selected, spot, onTap, width, height, covered }: Props) {
+  const ground = GROUNDS[groundName]
+  const fetched = useMapStyle(false, ground.land)
   const seaFloor = useSeaFloor()
-  const style = useMemo(() => (fetched && seaFloor !== undefined ? groundStyle(withoutLabels(withoutRoads(withoutBoundaries(fetched))), GROUND, seaFloor) : null), [fetched, seaFloor])
+  const tiles = useBorderTiles()
+  const style = useMemo(() => {
+    if (!fetched || !tiles || seaFloor === undefined) return null
+    const painted = groundStyle(withoutLabels(withoutRoads(withoutBoundaries(fetched))), ground, seaFloor)
+    return { ...painted, sources: { ...painted.sources, [TILES]: { type: 'vector' as const, url: tiles } } }
+  }, [fetched, seaFloor, tiles, ground])
   const [drawn, setDrawn] = useState<typeof style>(null)
   const layer = useRef<View>(null)
-  const { camera, startCamera, gesture } = useCamera(layer, width, height, covered, (lon, lat) => onTap([lon, lat]))
+  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, onTap })
 
-  const terrain = useMemo(() => (style ? terrainSources(style, GROUND, drawn === style) : []), [style, drawn])
-  const everything = useMemo(() => collect(borders), [borders])
-  const outlines = useMemo(() => (method === 'filter' ? everything : collect(shown)), [method, everything, shown])
+  const terrain = useMemo(() => (style ? terrainSources(style, ground, drawn === style) : []), [style, drawn, ground])
   // maplibre-gl 6.23 can keep an old tile of names for good when the year changes while it's still fetching their lettering,
-  // so all of it is fetched as the map starts, for a name no one sees. The names also go in again, as a new collection,
-  // once the year has rested, for a slider moved before that's done.
-  const lettering = useMemo(() => collect([{ type: 'Feature', properties: { n: letterBlocks(borders) }, geometry: { type: 'Point', coordinates: startCamera.center } }]), [borders, startCamera])
-  const [rested, setRested] = useState(shown)
-  useEffect(() => {
-    const timer = setTimeout(() => setRested(shown), NAMES_REST_MS)
-    return () => clearTimeout(timer)
-  }, [shown])
-  const atRest = rested === shown
-  const labels = useMemo(() => ({ ...collect(shown.map(({ properties }) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: properties.at } }))), atRest }), [shown, atRest])
-  const picked = useMemo(() => (selected && isOn(selected.properties, year) ? collect([selected]) : NO_FEATURES), [selected, year])
+  // so all of it is fetched as the map starts, for a name no one sees.
+  const lettering = useMemo<GeoJSON.FeatureCollection>(() => ({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { n: letterBlocks(territories) }, geometry: { type: 'Point', coordinates: startCamera.center } }] }), [territories, startCamera])
 
+  const painting = paintingOf(year)
+  const paint = useMemo(
+    () => ({
+      fill: { 'fill-color': ['match', ['get', 'c'], ...agedColors(year).flatMap((color, i) => [i, color]), '#888888'] as never, 'fill-opacity': 0.55, 'fill-antialias': false } satisfies MapLayer['paint'],
+      paper: { 'fill-color': PAPER, 'fill-opacity': paperOf(year), 'fill-antialias': false } satisfies MapLayer['paint']
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the same paint until the age it's in changes
+    [painting]
+  )
+
+  const canName = style !== null && canDrawNames(style)
   const sources = useMemo<MapSource[]>(() => {
-    const at = momentOf(year)
-    const now =
-      method === 'filter'
-        ? [
-            ['<=', ['get', 's'], at],
-            ['>', ['get', 'e'], at]
-          ]
-        : []
-    const only = (...also: unknown[]) => (now.length + also.length > 0 ? { filter: ['all', ...now, ...also] as never } : {})
-    const line = (id: string, paint: MapLayer['paint'], also: unknown) => ({ id, type: 'line', beforeId: UNDER, layout: { 'line-join': 'round' }, paint, ...only(also) }) as MapLayer
-    return [
+    const filter = ['all', ['<=', ['get', 's'], momentOf(year)], ['>', ['get', 'e'], momentOf(year)]] as never
+    const outlines = { 'source-layer': 'outlines', beforeId: UNDER } as const
+    const list: MapSource[] = [
       ...terrain,
       {
-        id: `borders-${method}`,
-        data: outlines,
-        tolerance: 0.2,
-        layers: [{ id: `fill-${method}`, type: 'fill', beforeId: UNDER, paint: FILL, ...only() } as MapLayer, line(`line-${method}`, LINE, ['!', APPROXIMATE]), line(`dashed-${method}`, DASHED, APPROXIMATE)]
+        id: 'borders',
+        styleSource: TILES,
+        layers: [
+          { ...outlines, id: 'fill', type: 'fill', paint: paint.fill, filter },
+          { ...outlines, id: 'line', type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.8, 'line-opacity': 0.75 }, filter },
+          { ...outlines, id: 'picked', type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 3 }, filter: ['==', ['get', 'i'], selected ?? -1] as never }
+        ]
       },
-      { id: 'picked', data: picked, tolerance: 0.2, layers: [{ id: 'picked-line', type: 'line', beforeId: UNDER, layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 3 } }] },
+      // In the tiles too, as MapLibre Native puts the app's own shapes over every layer of the tiles', the names with them.
+      { id: 'paper', styleSource: TILES, layers: [{ id: 'paper', type: 'fill', 'source-layer': 'paper', paint: paint.paper }] }
+    ]
+    if (!canName) return list
+    return [
+      ...list,
       { id: 'lettering', data: lettering, layers: [{ id: 'lettering', type: 'symbol', layout: { 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-opacity': 0 } } as MapLayer] },
       {
         id: 'names',
-        data: names ? labels : NO_FEATURES,
+        styleSource: TILES,
         layers: [
           {
             id: 'names',
             type: 'symbol',
-            layout: { 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'text-size': ['interpolate', ['linear'], ['get', 'a'], 500, 10, 60000, 12, 900000, 16], 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
+            'source-layer': 'names',
+            filter,
+            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'text-size': ['interpolate', ['linear'], ['get', 'a'], 500, 10, 60000, 12, 900000, 16], 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
             paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': 1.4 }
           } as MapLayer
         ]
       }
     ]
-  }, [terrain, outlines, lettering, labels, picked, year, method, names])
+  }, [terrain, lettering, selected, year, names, paint, canName])
+  const space = useMemo(() => groundSpace(ground), [ground])
 
   // The gesture layer is there from the first render, as useWheel looks for it only then.
   return (
     <View style={StyleSheet.absoluteFill}>
-      {style && <MapSurface mapStyle={style} camera={camera} startCamera={startCamera} sources={sources} space={SPACE} onReady={() => setDrawn(style)} width={width} height={height} />}
+      {style && <MapSurface mapStyle={style} camera={camera} startCamera={startCamera} sources={sources} space={space} onReady={() => setDrawn(style)} width={width} height={height} />}
       <GestureDetector gesture={gesture}>
         <View ref={layer} style={StyleSheet.absoluteFill} />
       </GestureDetector>

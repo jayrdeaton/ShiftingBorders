@@ -16,7 +16,7 @@ const sharp = borrow('Pixelated')('sharp')
 const howBig = borrow('HowBig')
 const { PMTiles } = howBig('pmtiles')
 
-const topo = JSON.parse(readFileSync('public/borders.json'))
+const topo = JSON.parse(readFileSync('data/borders.json'))
 const borders = feature(topo, topo.objects.borders).features.filter((f) => f.geometry)
 const land = JSON.parse(readFileSync(beside('HowBig/src/data/countries-10m.json'))).features
 const at = (year) => borders.filter(({ properties: p }) => p.s <= year + 0.5 && p.e > year + 0.5).sort((a, b) => b.properties.a - a.properties.a)

@@ -1,0 +1,48 @@
+import type { LonLat } from '@tastic/map/geo'
+
+import { loadFile } from './loadFile'
+
+export const FIRST_YEAR = 1500
+export const LAST_YEAR = 2026
+
+// One version of a territory, from one date to the next, by its place in the list (its `i` in the map's tiles). `s` and `e` are
+// decimal years, `from` and `to` the dates as OpenHistoricalMap has them ('1763-02-10', '1763'), `at` where its name goes, `km`
+// its land in km2 and `f` its facts. `x` marks one that fills land OpenHistoricalMap leaves blank, with approximate borders and
+// dates: 1 from Cliopatria, 2 from historical-basemaps, which has a map for some years, peoples as well as states.
+export type Territory = { n: string; s: number; e: number; from: string; to?: string; at: LonLat; km?: number; f?: number; x?: 1 | 2 }
+// [name, from, to], in years, null where Wikidata has none.
+export type Dated = [string, number | null, number | null]
+// What Wikidata says of a state or a people (scripts/build-facts.mjs).
+export type Facts = { about?: string; article?: string; began?: number; ended?: number; capital?: Dated[]; ruler?: Dated[]; government?: Dated[]; language?: string[]; money?: Dated[]; faith?: string[]; people?: [number, number][]; before?: string[]; after?: string[] }
+// The app's own file (scripts/pack.mjs). The outlines are the map's: here they're only packed, for a tap (tapped.ts).
+export type BorderFile = { territories: Territory[]; facts: Facts[]; lines: string; rings: string; count: number; transform: { scale: [number, number]; translate: [number, number] } }
+
+export const loadBorders = (): Promise<BorderFile> => loadFile()
+
+// A year is shown as it was at its middle, so a change shows in the year after it at the latest.
+export const momentOf = (year: number) => year + 0.5
+export const isOn = ({ s, e }: Territory, year: number) => s <= momentOf(year) && e > momentOf(year)
+// The first year on the slider that shows it.
+export const firstYearOf = ({ s }: Territory) => Math.max(FIRST_YEAR, Math.ceil(s - 0.5))
+export const lastYearOf = ({ e }: Territory) => Math.min(LAST_YEAR, Math.ceil(e - 0.5) - 1)
+
+// How many outlines start or end in each year, for the bars over the slider. historical-basemaps' all change at once, in the
+// years it has a map for, so they're left out.
+export function changesByYear(territories: readonly Territory[]): number[] {
+  const counts = Array<number>(LAST_YEAR - FIRST_YEAR + 1).fill(0)
+  for (const { s, e, x } of territories) {
+    if (x === 2) continue
+    for (const at of [s, e]) {
+      const index = Math.floor(at) - FIRST_YEAR
+      if (index > 0 && index < counts.length) counts[index]++
+    }
+  }
+  return counts
+}
+
+// One letter from each block of 256 the names use, as MapLibre fetches its lettering a block at a time.
+export function letterBlocks(territories: readonly Territory[]): string {
+  const blocks = new Map<number, string>()
+  for (const { n } of territories) for (const letter of n) blocks.set((letter.codePointAt(0) ?? 0) >> 8, letter)
+  return [...blocks.values()].join(' ')
+}

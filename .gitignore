@@ -21,3 +21,5 @@ build*/
 .cliopatria/
 .basemaps/
 .vercel/
+.facts/
+.land/

@@ -5,16 +5,20 @@ and disappear. One React Native codebase, for iPhone, iPad and the web.
 
 **[Try it in your browser](https://shiftingborders.vercel.app)**
 
-![The world in 1914, with Italy selected](docs/1914.jpg)
+![The world in 1914](docs/1914.jpg)
 
-| 1700                                                                  | On a phone                                                                |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| ![The world in 1700, with the Ottoman Empire selected](docs/1700.jpg) | <img src="docs/phone.jpg" alt="1914 on a phone-sized screen" width="260"> |
+| 1700                                                 | On a phone                                                                                         |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| ![The world in 1700, in older colors](docs/1700.jpg) | <img src="docs/phone.jpg" alt="Austria-Hungary in 1914, its facts in the open drawer" width="260"> |
 
 - **6,696 dated outlines** of states and peoples, joined from three open datasets.
-- **Tap a place** to see who held it and when, and the card follows that spot as the years go by.
+- **Tap a place** and the drawer opens with who held it that year: its size, people, capital, ruler, government, languages and
+  money, as far as they're known, and everyone who has held that spot since 1500.
+- **The map ages.** It's an old one on brown paper in 1500, and its colors brighten as the years go by.
 - **Bars over the slider** show the years when the most borders changed.
-- **Dashed borders are approximate.** They fill land the best source leaves blank, and the app says so when you tap one.
+- **Settings** for a globe or a flat map, vivid or muted, place names, light or dark, and square kilometers or miles.
+
+Some borders are approximate: they fill land the best source leaves blank, and the drawer says so.
 
 It's an early version: it runs on the web and in the iOS simulator, and isn't in the App Store.
 
@@ -32,10 +36,10 @@ Then open http://localhost:8127. Drag the globe, scroll to zoom, and add `?year=
 - **Expo and React Native** with [MapLibre](https://maplibre.org): MapLibre GL JS on the web, MapLibre Native's globe on iOS, both
   behind [`@tastic/map`](https://github.com/jayrdeaton/React-Native-Game-Map).
 - **The data pipeline** (`scripts/build-borders.mjs`, `scripts/fill.mjs`) joins the tiles' pieces back into whole outlines, then
-  goes year by year to find the land still blank and cuts the next source to fit it, on several processor cores at once. The
-  result is one 9.4 MB TopoJSON file, 1.8 MB gzipped.
-- **The slider** hands the map only the outlines for the year shown, which keeps up with a fast drag where filtering all of them
-  on the map fell seconds behind.
+  goes year by year to find the land still blank and cuts the next source to fit it, on several processor cores at once.
+- **Every year is in one 3.9 MB file of map tiles** (`scripts/pack.mjs`), and the map shows a year by filtering on its dates. Nothing
+  is sent to the map as the years go by, so Play keeps to 60 frames a second in a browser.
+- **The facts** (`scripts/build-facts.mjs`) are matched ahead of time, so they work offline.
 
 [docs/development.md](docs/development.md) has the measurements, the simulator, the icon and the builds.
 
@@ -57,15 +61,18 @@ The share of the world's land with a border on it:
 | and Cliopatria          | 35%  | 51%  | 68%  | 76%  | 82%  | 96%  | 99%  |
 | and historical-basemaps | 82%  | 79%  | 80%  | 84%  | 86%  | 97%  | 100% |
 
+The facts are [Wikidata](https://www.wikidata.org)'s, found for 5,855 of the outlines. Sizes are measured from the outlines, on land.
+
 Where it falls short:
 
 - Mostly blank still: the Sahara, Africa's interior between 1600 and 1850, and some of the Americas in 1500.
 - Two sources can name one state differently ("Great Ming" and "Ming Dynasty"), so a filled part of it can look like another
   state.
 - Outlines are good to about 5 km, so they look rough zoomed in.
+- Wikidata knows some states far better than others, and few of its facts are dated.
 - Old borders were often vague or disputed. Each of these is one source's reading.
 
-`npm run data:build` makes the file again from the sources, in one to three minutes.
+`npm run data:build` makes all of it again from the sources. The first time takes several minutes, mostly waiting for Wikidata.
 
 ## License
 

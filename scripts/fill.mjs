@@ -85,7 +85,7 @@ export async function readCliopatria(fromYear) {
   // Names in brackets are groups of states and claims over others, not states.
   return JSON.parse(readFileSync(file, 'utf8'))
     .features.filter(({ properties: p, geometry }) => geometry && p.Type === 'POLITY' && !p.Name.startsWith('(') && p.ToYear >= fromYear)
-    .map(({ properties: p, geometry }) => ({ name: p.Name, from: p.FromYear, to: p.ToYear, geometry }))
+    .map(({ properties: p, geometry }) => ({ name: p.Name, from: p.FromYear, to: p.ToYear, q: p.Wikidata || undefined, geometry }))
 }
 
 export async function readBasemaps() {
@@ -240,6 +240,6 @@ export async function fillBlanks(entries, states, source, { width, lon, lat, fro
     if (kept.length === 0) return []
     const state = states[index]
     const at = polylabel(kept[0].polygon, 2)
-    return [{ grid: kept.map((one) => one.polygon), n: state.name, s, e, from: String(state.from), to: String(state.to), a: pixels(kept[0].polygon), at: [lon(at[0]), lat(at[1])].map((v) => +v.toFixed(2)), x: source }]
+    return [{ grid: kept.map((one) => one.polygon), n: state.name, s, e, from: String(state.from), to: String(state.to), a: pixels(kept[0].polygon), at: [lon(at[0]), lat(at[1])].map((v) => +v.toFixed(2)), x: source, q: state.q }]
   })
 }

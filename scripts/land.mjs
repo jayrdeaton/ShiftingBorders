@@ -1,0 +1,62 @@
+// How much land each territory covers in km2, to two figures: its outline often takes in the sea round it, so its spots on a grid
+// are counted where Natural Earth (public domain) has land, lakes left out. None for one too small for the grid to size.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const KEPT = join(dirname(fileURLToPath(import.meta.url)), '..', '.land')
+const URL_50M = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries_lakes.geojson'
+const CELL = 0.1
+const COLS = Math.round(360 / CELL)
+const ROWS = Math.round(180 / CELL)
+const KM = 111.2
+const FEWEST = 40
+
+const polygonsOf = (geometry) => (!geometry ? [] : geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates)
+
+// Calls `run(row, from, to)` for each stretch of cells whose middles lie inside.
+function stretches(geometry, run) {
+  const rows = new Map()
+  for (const polygon of polygonsOf(geometry))
+    for (const ring of polygon)
+      for (let i = 0; i + 1 < ring.length; i++) {
+        const [x1, y1] = ring[i]
+        const [x2, y2] = ring[i + 1]
+        if (y1 === y2) continue
+        const [low, high] = y1 < y2 ? [y1, y2] : [y2, y1]
+        for (let row = Math.max(0, Math.ceil((low + 90) / CELL - 0.5)); row < ROWS && -90 + (row + 0.5) * CELL < high; row++) {
+          const at = x1 + ((-90 + (row + 0.5) * CELL - y1) / (y2 - y1)) * (x2 - x1)
+          const here = rows.get(row)
+          if (here) here.push(at)
+          else rows.set(row, [at])
+        }
+      }
+  for (const [row, at] of rows) {
+    at.sort((a, b) => a - b)
+    for (let i = 0; i + 1 < at.length; i += 2) run(row, Math.max(0, Math.ceil((at[i] + 180) / CELL - 0.5)), Math.min(COLS, Math.ceil((at[i + 1] + 180) / CELL - 0.5)))
+  }
+}
+
+export async function landAreas(features) {
+  const file = join(KEPT, 'countries.geojson')
+  if (!existsSync(file)) {
+    mkdirSync(KEPT, { recursive: true })
+    const response = await fetch(URL_50M)
+    if (!response.ok) throw new Error(`Natural Earth: ${response.status}`)
+    writeFileSync(file, await response.text())
+  }
+  const land = new Uint8Array(COLS * ROWS)
+  for (const { geometry } of JSON.parse(readFileSync(file, 'utf8')).features) stretches(geometry, (row, from, to) => land.fill(1, row * COLS + from, row * COLS + to))
+  // The land cells up to each one in its row, so a stretch is one sum.
+  const upTo = new Uint16Array((COLS + 1) * ROWS)
+  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) upTo[row * (COLS + 1) + col + 1] = upTo[row * (COLS + 1) + col] + land[row * COLS + col]
+  return features.map(({ geometry }) => {
+    let [cells, km2] = [0, 0]
+    stretches(geometry, (row, from, to) => {
+      const n = upTo[row * (COLS + 1) + Math.max(from, to)] - upTo[row * (COLS + 1) + from]
+      cells += n
+      km2 += n * (CELL * KM) ** 2 * Math.cos(((-90 + (row + 0.5) * CELL) * Math.PI) / 180)
+    })
+    return cells < FEWEST ? 0 : Number(km2.toPrecision(2))
+  })
+}
