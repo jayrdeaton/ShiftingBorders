@@ -3,6 +3,8 @@
 An interactive globe of the world's borders from 1500 to today. Drag the slider or press Play and watch empires grow, split
 and disappear. One React Native codebase, for iPhone, iPad and the web.
 
+**[Try it in your browser](https://shiftingborders.vercel.app)**
+
 ![The world in 1914, with Italy selected](docs/1914.jpg)
 
 | 1700                                                                  | On a phone                                                                |
@@ -14,7 +16,7 @@ and disappear. One React Native codebase, for iPhone, iPad and the web.
 - **Bars over the slider** show the years when the most borders changed.
 - **Dashed borders are approximate.** They fill land the best source leaves blank, and the app says so when you tap one.
 
-It's an early version: it runs on the web and in the iOS simulator, and isn't released.
+It's an early version: it runs on the web and in the iOS simulator, and isn't in the App Store.
 
 ## Run it
 

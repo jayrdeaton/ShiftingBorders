@@ -50,6 +50,17 @@ Mac for a registered iPhone and saves the `.ipa` to `~/Downloads/Builds`; `previ
 `jrd ship update <profile>` publishes an over-the-air update, which reaches only builds with the same native fingerprint.
 `npm run verify` (lint and typecheck; there are no tests yet) runs first each time.
 
+## The website
+
+On Vercel, project `shiftingborders` on the Infinite Token team, deployed by hand (a push deploys nothing):
+
+```bash
+npx vercel@latest build --prod --yes --scope infinite-token
+npx vercel@latest deploy --prebuilt --prod --yes --scope infinite-token
+```
+
+`public/index.html` has the page's title, description and link preview (`public/preview.jpg`).
+
 ## Before a release
 
 - For the App Store and TestFlight, ask historical-basemaps' author to allow it. Apple's terms add limits the GPL doesn't, and
