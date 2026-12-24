@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Borders Prototype",
-    "slug": "borders-prototype",
+    "name": "Shifting Borders",
+    "slug": "shifting-borders",
     "version": "0.0.0",
     "platforms": ["ios", "web"],
     "icon": "./assets/images/icon-light.png",
     "ios": {
-      "bundleIdentifier": "com.infinitetoken.BordersPrototype",
+      "bundleIdentifier": "com.infinitetoken.ShiftingBorders",
       "icon": {
         "dark": "./assets/images/icon-dark.png",
         "light": "./assets/images/icon-light.png",

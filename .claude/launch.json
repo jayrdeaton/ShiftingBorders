@@ -1,4 +1,4 @@
 {
   "version": "0.0.1",
-  "configurations": [{ "name": "borders-web", "runtimeExecutable": "npx", "runtimeArgs": ["expo", "start", "--web", "--port", "8127"], "port": 8127 }]
+  "configurations": [{ "name": "shifting-borders-web", "runtimeExecutable": "npx", "runtimeArgs": ["expo", "start", "--web", "--port", "8127"], "port": 8127 }]
 }

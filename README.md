@@ -1,4 +1,4 @@
-# Borders Prototype
+# Shifting Borders
 
 The world's borders from 1500 to today on `@tastic/map`'s globe, with a year slider. A prototype for the web and the iOS
 simulator, to find out whether the data and the slider are good enough for an app. Not released, and never run on a real phone
