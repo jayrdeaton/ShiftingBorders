@@ -13,7 +13,7 @@
     "runtimeVersion": {
       "policy": "fingerprint"
     },
-    "platforms": ["ios", "web"],
+    "platforms": ["ios", "android", "web"],
     "icon": "./assets/images/icon-light.png",
     "ios": {
       "bundleIdentifier": "com.infinitetoken.ShiftingBorders",
@@ -30,6 +30,8 @@
       }
     },
     "android": {
+      "package": "com.infinitetoken.ShiftingBorders",
+      "blockedPermissions": ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",

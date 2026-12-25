@@ -1,8 +1,9 @@
 import { canDrawNames, type GroundName, GROUNDS, groundSpace, groundStyle, type LonLat, MAP_INK, type MapLayer, type MapSource, MapSurface, terrainSources, useMapStyle, useSeaFloor, withoutBoundaries, withoutLabels, withoutRoads } from '@tastic/map'
 import type { MapProjection } from '@tastic/map/geo'
-import { useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 
 import { agedColors, paintingOf, PAPER, paperOf } from './aging'
 import { letterBlocks, momentOf, type Territory } from './territories'
@@ -13,6 +14,13 @@ const TILES = 'borders'
 // Under the water, so a claim over the sea doesn't show and coasts are the map's own.
 const UNDER = 'water'
 const NAME_FONT = ['Noto Sans Bold']
+// Android draws the map behind the app's window, and can leave out a part of the window with nothing over the map, so something
+// always is there, too faint to see (How Big?'s).
+const COVER = 'rgba(0, 0, 0, 0.012)'
+// How long the map takes to come out of the dark once it has first drawn. Before that Android shows MapLibre's own beige.
+const DAWN_MS = 300
+// And how long it's waited for at most, for a slow phone.
+const DARK_AT_MOST_MS = 4000
 
 type Props = {
   territories: readonly Territory[]
@@ -44,6 +52,15 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
   }, [fetched, seaFloor, tiles, ground])
   const [drawn, setDrawn] = useState<typeof style>(null)
   const layer = useRef<View>(null)
+  const dark = useSharedValue(1)
+  const everDrawn = drawn !== null
+  const mounted = style !== null
+  useEffect(() => {
+    if (!mounted) return
+    const timer = setTimeout(() => (dark.value = withTiming(0, { duration: DAWN_MS })), everDrawn ? 0 : DARK_AT_MOST_MS)
+    return () => clearTimeout(timer)
+  }, [mounted, everDrawn, dark])
+  const night = useAnimatedStyle(() => ({ opacity: dark.value }))
   const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, onTap })
 
   const terrain = useMemo(() => (style ? terrainSources(style, ground, drawn === style) : []), [style, drawn, ground])
@@ -105,9 +122,12 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
   return (
     <View style={StyleSheet.absoluteFill}>
       {style && <MapSurface mapStyle={style} camera={camera} startCamera={startCamera} sources={sources} space={space} onReady={() => setDrawn(style)} width={width} height={height} />}
+      <Animated.View style={[StyleSheet.absoluteFill, styles.night, night]} pointerEvents='none' />
       <GestureDetector gesture={gesture}>
-        <View ref={layer} style={StyleSheet.absoluteFill} />
+        <View ref={layer} style={[StyleSheet.absoluteFill, Platform.OS === 'android' && styles.cover]} />
       </GestureDetector>
     </View>
   )
 }
+
+const styles = StyleSheet.create({ cover: { backgroundColor: COVER }, night: { backgroundColor: '#000000' } })

@@ -1,5 +1,5 @@
 diff --git a/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapView.kt b/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapView.kt
-index b088909..fd691fc 100644
+index b088909..7b2cf46 100644
 --- a/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapView.kt
 +++ b/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapView.kt
 @@ -3,6 +3,7 @@ package org.maplibre.reactnative.components.mapview
@@ -10,7 +10,15 @@ index b088909..fd691fc 100644
  import android.graphics.PointF
  import android.graphics.RectF
  import android.os.Handler
-@@ -37,6 +38,8 @@ import org.maplibre.android.maps.MapView
+@@ -10,6 +11,7 @@ import android.os.Looper
+ import android.util.AttributeSet
+ import android.view.Gravity
+ import android.view.MotionEvent
++import android.view.SurfaceHolder
+ import android.view.View
+ import android.view.ViewGroup
+ import android.widget.FrameLayout
+@@ -37,6 +39,8 @@ import org.maplibre.android.maps.MapView
  import org.maplibre.android.maps.OnMapReadyCallback
  import org.maplibre.android.maps.Style
  import org.maplibre.android.maps.Style.OnStyleLoaded
@@ -19,10 +27,52 @@ index b088909..fd691fc 100644
  import org.maplibre.android.maps.renderer.surfaceview.MapLibreSurfaceView
  import org.maplibre.android.plugins.annotation.OnSymbolDragListener
  import org.maplibre.android.plugins.annotation.Symbol
-@@ -395,6 +398,45 @@ open class MLRNMapView(
-         installSurfaceViewDetachGuard()
-     }
+@@ -371,7 +375,8 @@ open class MLRNMapView(
+         onResume()
+         getMapAsync(this)
  
+-        sources = HashMap()
++        // In the order they were added, which is the order they're put back in after a new style (addAllSourcesToMap).
++        sources = LinkedHashMap()
+         images = ArrayList()
+         pointAnnotations = HashMap()
+         children = ArrayList()
+@@ -393,6 +398,75 @@ open class MLRNMapView(
+         addOnDidFinishLoadingStyleListener(this)
+ 
+         installSurfaceViewDetachGuard()
++        repaintOnNewSurface()
++    }
++
++    /**
++     * Another screen over this one takes the map's surface away, and the one it gets back stays empty until something
++     * asks MapLibre for a frame. So each new surface asks for one.
++     */
++    private fun repaintOnNewSurface() {
++        val surfaceView =
++            (0 until childCount)
++                .map(::getChildAt)
++                .filterIsInstance<MapLibreSurfaceView>()
++                .firstOrNull() ?: return
++
++        surfaceView.holder.addCallback(
++            object : SurfaceHolder.Callback {
++                override fun surfaceCreated(holder: SurfaceHolder) = Unit
++
++                override fun surfaceChanged(
++                    holder: SurfaceHolder,
++                    format: Int,
++                    width: Int,
++                    height: Int,
++                ) {
++                    mapLibreMap?.triggerRepaint()
++                }
++
++                override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
++            },
++        )
++    }
++
 +    private var space: MLRNSpaceView? = null
 +
 +    /**
@@ -60,11 +110,9 @@ index b088909..fd691fc 100644
 +            space = it
 +            addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 +        }
-+    }
-+
+     }
+ 
      private fun installSurfaceViewDetachGuard() {
-         val surfaceView =
-             (0 until childCount)
 diff --git a/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapViewManager.kt b/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapViewManager.kt
 index 2179f0b..2735d9b 100644
 --- a/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapViewManager.kt

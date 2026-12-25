@@ -1,7 +1,7 @@
 # Shifting Borders
 
 An interactive globe of the world's borders from 1500 to today. Drag the slider or press Play and watch empires grow, split
-and disappear. One React Native codebase, for iPhone, iPad and the web.
+and disappear. One React Native codebase, for iPhone, iPad, Android and the web.
 
 **[Try it in your browser](https://shiftingborders.vercel.app)**
 
@@ -20,7 +20,7 @@ and disappear. One React Native codebase, for iPhone, iPad and the web.
 
 Some borders are approximate: they fill land the best source leaves blank, and the drawer says so.
 
-It's an early version: it runs on the web and in the iOS simulator, and isn't in the App Store.
+It's an early version: it runs on the web, on an iPhone and in the Android emulator, and isn't in a store.
 
 ## Run it
 
@@ -33,7 +33,7 @@ Then open http://localhost:8127. Drag the globe, scroll to zoom, and add `?year=
 
 ## How it works
 
-- **Expo and React Native** with [MapLibre](https://maplibre.org): MapLibre GL JS on the web, MapLibre Native's globe on iOS, both
+- **Expo and React Native** with [MapLibre](https://maplibre.org): MapLibre GL JS on the web, MapLibre Native's globe on iOS and Android, both
   behind [`@tastic/map`](https://github.com/jayrdeaton/React-Native-Game-Map).
 - **The data pipeline** (`scripts/build-borders.mjs`, `scripts/fill.mjs`) joins the tiles' pieces back into whole outlines, then
   goes year by year to find the land still blank and cuts the next source to fit it, on several processor cores at once.
@@ -41,7 +41,7 @@ Then open http://localhost:8127. Drag the globe, scroll to zoom, and add `?year=
   is sent to the map as the years go by, so Play keeps to 60 frames a second in a browser.
 - **The facts** (`scripts/build-facts.mjs`) are matched ahead of time, so they work offline.
 
-[docs/development.md](docs/development.md) has the measurements, the simulator, the icon and the builds.
+[docs/development.md](docs/development.md) has the measurements, the simulator, Android, the icon and the builds.
 
 ## Data
 

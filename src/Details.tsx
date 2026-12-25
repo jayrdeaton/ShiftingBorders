@@ -9,8 +9,10 @@ import { type AreaUnit, detailsOf, formatArea, formatDates, type Holder } from '
 import { type BorderFile, LAST_YEAR } from './territories'
 
 const LARGEST = 8
-// Faded in over this much of the drawer's rise, so none of it shows in the closed drawer's foot.
-const FADE_IN = 32
+// Faded in over this much of the drawer's rise, so none of it shows in the closed drawer's foot. Not from the very start, as
+// Android can rest the closed drawer a little off its measure.
+const FADE_FROM = 8
+const FADE_IN = 24
 // A history longer than this is cut to so many lines until it's asked for, so the facts under it show.
 const SHORT_HISTORY = 280
 const HISTORY_LINES = 5
@@ -100,7 +102,7 @@ export function Details({ file, year, shown, selected, asked, history, unit, hei
   const largest = useMemo(() => (asked ? [] : [...shown].sort((a, b) => (territories[b].km ?? 0) - (territories[a].km ?? 0)).slice(0, LARGEST)), [asked, shown, territories])
   const territory = selected === undefined ? null : territories[selected]
 
-  const fade = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, (height - offset.value) / FADE_IN)) }))
+  const fade = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, (height - offset.value - FADE_FROM) / FADE_IN)) }))
 
   return (
     <Animated.View style={fade}>

@@ -5,7 +5,7 @@ import { Toaster, ToastProvider, useToast } from '@rific/toaster'
 import { UpdateDialog } from '@tastic/hud/chrome'
 import { useFonts } from 'expo-font'
 import { type ReactNode, useCallback, useMemo } from 'react'
-import { StyleSheet } from 'react-native'
+import { StatusBar, StyleSheet } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import * as RNPaper from 'react-native-paper'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -24,7 +24,6 @@ function Theme({ children }: Props) {
   const dispatch = useDispatch()
   const onChange = useCallback((next: ThemeSettings) => dispatch(themeActions.initialize(next)), [dispatch])
   useFonts(MaterialCommunityIcons.font)
-  // The status bar is over black space in both modes, so it's always light (app.json).
   return (
     <ThemeProvider initialValue={initialValue} onChange={onChange} statusBar={false}>
       {children}
@@ -54,6 +53,8 @@ function Updates() {
 export function Providers({ children }: Props) {
   return (
     <GestureHandlerRootView style={styles.root}>
+      {/* Over black space in both modes. On iOS app.json has it light from the start too. */}
+      <StatusBar barStyle='light-content' />
       <SafeAreaProvider>
         <ReduxProvider store={store}>
           <PersistGate persistor={persistor}>

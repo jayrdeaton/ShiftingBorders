@@ -1,7 +1,7 @@
 import { Drawer } from '@rific/drawer'
 import type { LonLat } from '@tastic/map/geo'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSelector } from 'react-redux'
@@ -81,6 +81,15 @@ function Home() {
     setOpen(false)
     setAsked(null)
   }, [])
+  // Android's Back closes the drawer before it leaves the app.
+  useEffect(() => {
+    if (!open || Platform.OS !== 'android') return
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      close()
+      return true
+    })
+    return () => back.remove()
+  }, [open, close])
   const ask = useCallback(
     (spot: LonLat) => {
       if (!file) return

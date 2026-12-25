@@ -51,16 +51,29 @@ most, about 36 frames a second, the longest gap 0.1 s, and 3 to 4 seconds from l
 
 Not measured on a phone yet.
 
+## On the Android emulator
+
+`npx expo prebuild -p android`, then in `android/` `./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a`, and install
+`app/build/outputs/apk/release/app-release.apk` with adb. Set up 2026-12-24 and tried on a Pixel 9 emulator: tapping a place, Back,
+Settings, Muted, Flat, Play, and leaving the app and returning.
+
+- The maplibre-react-native patch is How Big?'s, which also draws the map again on a new surface.
+- Android showed MapLibre's own beige until the map had drawn, so the map comes out of black (`DAWN_MS` in `src/BorderMap.tsx`).
+- MapLibre asks for location permissions the app doesn't use, so `app.json` blocks them.
+- Memory: 261 to 283 MB through Play from 1914. The emulator was too slow to judge speed or launch time.
+
+Not tried on an Android phone yet.
+
 ## Icon
 
 Austria-Hungary in 1914 on old-map paper, split by the slider from the same outline as today's countries on the app's map.
 `node scripts/icon.mjs` draws every version into `assets/images` (iOS light, dark and tinted, Android's layers, the favicon) and a
 preview, `icon-ideas/final-sheet.png`. It borrows tools from HexFleet, Pixelated and How Big?, next to this folder. A new icon
-needs `npx expo prebuild -p ios` and a new build.
+needs `npx expo prebuild` and a new build.
 
 ## Builds and updates
 
-EAS project `@jayrdeaton/shifting-borders`, set up as How Big?'s is, for iOS alone so far. `jrd ship build development` builds on this
+EAS project `@jayrdeaton/shifting-borders`, set up as How Big?'s is, for iOS and Android. No Android build has been made there yet. `jrd ship build development` builds on this
 Mac for a registered iPhone and saves the `.ipa` to `~/Downloads/Builds`; `preview` and `production` build in the EAS cloud.
 `jrd ship update <profile>` publishes an over-the-air update, which reaches only builds with the same native fingerprint.
 `npm run verify` (lint and typecheck; there are no tests yet) runs first each time.
