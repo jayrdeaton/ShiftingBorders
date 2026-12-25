@@ -11,6 +11,7 @@ import { Details } from './Details'
 import { historyOf, holderIn } from './facts'
 import { MapButton } from './MapButton'
 import { Providers } from './Providers'
+import type { PlaySpeed } from './redux/settingsSlice'
 import type { RootState } from './redux/store'
 import { SettingsDialog } from './SettingsDialog'
 import { holdersOf, readyTaps } from './tapped'
@@ -18,7 +19,8 @@ import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorder
 import { Timeline } from './Timeline'
 
 const START_YEAR = 1914
-const PLAY_MS = 120
+// How long Play stays on a year. From 1500 to today that's about two and a half minutes, one minute, or half of one.
+const PLAY_MS: Record<PlaySpeed, number> = { slow: 300, normal: 120, fast: 60 }
 // The least room under the timeline, where there's no home indicator.
 const MIN_FOOT = 12
 const MAX_DETAILS = 340
@@ -39,7 +41,7 @@ export function App() {
 function Home() {
   const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
-  const { areaUnit, mapColor, mapView, names } = useSelector((state: RootState) => state.settings)
+  const { areaUnit, mapColor, mapView, names, playSpeed } = useSelector((state: RootState) => state.settings)
   const [file, setFile] = useState<BorderFile | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [year, setYear] = useState(() => clampYear(Number(query.get('year')) || START_YEAR))
@@ -63,9 +65,9 @@ function Home() {
 
   useEffect(() => {
     if (!playing) return
-    const timer = setInterval(() => setYear((now) => clampYear(now + 1)), PLAY_MS)
+    const timer = setInterval(() => setYear((now) => clampYear(now + 1)), PLAY_MS[playSpeed])
     return () => clearInterval(timer)
-  }, [playing])
+  }, [playing, playSpeed])
   if (playing && year === LAST_YEAR) setPlaying(false)
 
   const shown = useMemo(() => file?.territories.flatMap((one, i) => (isOn(one, year) ? [i] : [])) ?? [], [file, year])

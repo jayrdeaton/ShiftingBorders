@@ -9,7 +9,7 @@ import { useDispatch, useSelector } from 'react-redux'
 
 import { release } from './constants/release'
 import type { AreaUnit } from './facts'
-import { type MapView, settingsActions } from './redux/settingsSlice'
+import { type MapView, type PlaySpeed, settingsActions } from './redux/settingsSlice'
 import type { RootState } from './redux/store'
 
 // Every source's credit, which their licenses ask for (CREDITS.md has them in full). The one place they're shown.
@@ -38,6 +38,13 @@ const CREDITS: { title: string; links: [string, string][] }[] = [
     ]
   },
   { title: 'Free software, GPL-3.0', links: [['All credits and source code', 'https://github.com/jayrdeaton/ShiftingBorders/blob/main/CREDITS.md']] }
+]
+
+// Icons alone, as the Appearance row has: "Normal" doesn't fit beside one on a phone. Screen readers get the words.
+const SPEEDS = [
+  { value: 'slow', icon: 'tortoise', accessibilityLabel: 'Slow' },
+  { value: 'normal', icon: 'walk', accessibilityLabel: 'Normal' },
+  { value: 'fast', icon: 'rabbit', accessibilityLabel: 'Fast' }
 ]
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -97,10 +104,13 @@ function Credits() {
 export function SettingsDialog({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
   const dispatch = useDispatch()
   const { error } = useToast()
-  const { areaUnit, mapColor, mapView, names } = useSelector((state: RootState) => state.settings)
+  const { areaUnit, mapColor, mapView, names, playSpeed } = useSelector((state: RootState) => state.settings)
   return (
     <BaseSettingsDialog visible={visible} onDismiss={onDismiss} version={release.otaVersion} hideSound onUpdateError={(message) => error('Update check failed', message)}>
       <View style={styles.sections}>
+        <Section title='Playback speed'>
+          <SegmentedButtons value={playSpeed} onValueChange={(value) => dispatch(settingsActions.change({ playSpeed: value as PlaySpeed }))} buttons={SPEEDS} />
+        </Section>
         <Section title='Area'>
           <SegmentedButtons
             value={areaUnit}
