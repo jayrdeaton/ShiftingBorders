@@ -8,7 +8,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { gunzipSync } from 'node:zlib'
 
 import { VectorTile } from '@mapbox/vector-tile'
-import Pbf from 'pbf'
+import { PbfReader } from 'pbf'
 import * as polyclip from 'polyclip-ts'
 import polygonClipping from 'polygon-clipping'
 import polylabel from 'polylabel'
@@ -81,7 +81,7 @@ export function readTiles(levels, fromYear) {
   for (let x = 0; x < SIDE; x++) {
     for (let y = 0; y < SIDE; y++) {
       const raw = readFileSync(join(TILES, `${ZOOM}-${x}-${y}.pbf`))
-      const { boundaries } = new VectorTile(new Pbf(raw[0] === 0x1f ? gunzipSync(raw) : raw)).layers
+      const { boundaries } = new VectorTile(new PbfReader(raw[0] === 0x1f ? gunzipSync(raw) : raw)).layers
       if (!boundaries) continue
       width = boundaries.extent * SIDE
       for (let i = 0; i < boundaries.length; i++) {

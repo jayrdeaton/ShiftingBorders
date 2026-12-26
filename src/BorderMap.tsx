@@ -13,6 +13,8 @@ import { STATES_ZOOM, useCamera } from './useCamera'
 const TILES = 'borders'
 // Under the water, so a claim over the sea doesn't show and coasts are the map's own.
 const UNDER = 'water'
+// The ground's ice at the South Pole (@tastic/map's poleIce.ts), whose last strip is over the water.
+const POLE_ICE = 'pole-ice'
 // The states come in over this much of the zoom.
 const STATES_FADE = 0.4
 // How much white lies over the country or state picked out.
@@ -115,11 +117,11 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
       {
         id: 'paper',
         styleSource: TILES,
-        layers: [
-          { id: 'land-paper', type: 'fill', 'source-layer': 'paper', beforeId: UNDER, paint: paint.landPaper },
-          { id: 'sea-paper', type: 'fill', 'source-layer': 'paper', paint: paint.seaPaper }
-        ]
+        layers: [{ id: 'land-paper', type: 'fill', 'source-layer': 'paper', beforeId: UNDER, paint: paint.landPaper }]
       },
+      // The land's paper again over the ice's last strip, or the pole has a pale disc on it.
+      { id: 'pole-paper', styleSource: POLE_ICE, layers: [{ id: 'pole-paper', type: 'fill', filter: ['==', ['get', 'over'], true], paint: paint.landPaper }] },
+      { id: 'sea-paper', styleSource: TILES, layers: [{ id: 'sea-paper', type: 'fill', 'source-layer': 'paper', paint: paint.seaPaper }] },
       // Over the paper, which would dull it.
       {
         id: 'picked',

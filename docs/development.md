@@ -49,7 +49,18 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
   dates does (so tiles split by era wouldn't help). While the map is moving, Play takes the years a few at a time at the same pace
   (`MOVING_STEP_MS` in `src/App.tsx`), the layers for what's picked are hidden with nothing picked, and the closed drawer isn't
   made again each year.
+- `@tastic/map` covers the South Pole with ice, the last strip of it over the water, where the land's old paper doesn't reach. So
+  `pole-paper` lays that paper on the strip too, or the pole has a white disc on it in the early years.
 - The hidden `lettering` layer works round a maplibre-gl bug that left an old year's names up.
+
+## The MapLibre patch
+
+`@tastic/map` ships the patch to `@maplibre/maplibre-react-native` (since 0.9.0, 2026-12-26), and `postinstall` applies it from
+there. Change it in that package, never here. 0.9.0's also keeps an iPhone's globe the same size over the poles, where it used to
+swell past about 70 degrees. That's native code, so it needs a new build of iOS and Android: no over-the-air update from here on
+reaches a build made before it (fingerprints then: iOS `10e838fe`, Android `d5ce389d`).
+
+Checked on the web only, both poles on the globe. Not yet on a simulator or a phone.
 
 ## On the iOS simulator
 
@@ -79,7 +90,7 @@ Not measured on a phone yet.
 `app/build/outputs/apk/release/app-release.apk` with adb. Set up 2026-12-24 and tried on a Pixel 9 emulator: tapping a place, Back,
 Settings, Muted, Flat, Play, and leaving the app and returning.
 
-- The maplibre-react-native patch is How Big?'s, which also draws the map again on a new surface.
+- The maplibre-react-native patch also draws the map again on a new surface.
 - Android showed MapLibre's own beige until the map had drawn, so the map comes out of black (`DAWN_MS` in `src/BorderMap.tsx`).
 - MapLibre asks for location permissions the app doesn't use, so `app.json` blocks them.
 - Memory: 261 to 283 MB through Play from 1914. The emulator was too slow to judge speed or launch time.
