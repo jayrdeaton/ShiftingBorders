@@ -13,13 +13,15 @@ const MOVE_MS = 350
 const CLEAR = 40
 // How far in the map draws the states inside the countries, in MapLibre's zoom.
 export const STATES_ZOOM = 3.5
+// How often a moving map says so.
+const MOVE_NOTICE_MS = 100
 
-type Options = { layer: RefObject<View | null>; width: number; height: number; covered: number; projection: MapProjection; spot: LonLat | null; onTap: (at: LonLat, near: boolean) => void; onNear: () => void }
+type Options = { layer: RefObject<View | null>; width: number; height: number; covered: number; projection: MapProjection; spot: LonLat | null; onTap: (at: LonLat, near: boolean) => void; onNear: () => void; onMove: () => void }
 
 // The map's camera, which sits clear of the drawer (`covered` points at the foot of the screen): a drag pans and glides, a pinch or
 // the wheel zooms, and a tap is handed on as a place, with whether the states
-// were showing. `onNear` is called as they come into sight.
-export function useCamera({ layer, width, height, covered, projection, spot, onTap, onNear }: Options) {
+// were showing. `onNear` is called as they come into sight, and `onMove` over and over while the map moves, whatever moves it.
+export function useCamera({ layer, width, height, covered, projection, spot, onTap, onNear, onMove }: Options) {
   const offsetOf = (foot: number) => ({ x: 0, y: -foot / 2 })
   const [startCamera] = useState<MapCamera>(() => ({ ...worldCamera(width, projection === 'globe' ? height - covered : height, projection), center: START_LON_LAT, offset: offsetOf(covered) }))
   const camera = useSharedValue(startCamera)
@@ -30,6 +32,16 @@ export function useCamera({ layer, width, height, covered, projection, spot, onT
     () => mapLibreZoom(camera.value) >= STATES_ZOOM,
     (near, was) => {
       if (near && !was) scheduleOnRN(onNear)
+    }
+  )
+  const noticed = useSharedValue(0)
+  useAnimatedReaction(
+    () => camera.value,
+    (_, was) => {
+      const now = Date.now()
+      if (!was || now - noticed.get() < MOVE_NOTICE_MS) return
+      noticed.set(now)
+      scheduleOnRN(onMove)
     }
   )
 

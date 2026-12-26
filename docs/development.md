@@ -45,6 +45,10 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
   opens the state, with a link to its country. `public/states.json` is read the first time the map gets that near.
 - Every layer over the map is in the tiles, the old paper too: MapLibre Native puts the app's own GeoJSON layers over all of them,
   the names with them.
+- A new year has MapLibre make the shapes of every tile in sight again, which costs about ten times what looking through all the
+  dates does (so tiles split by era wouldn't help). While the map is moving, Play takes the years a few at a time at the same pace
+  (`MOVING_STEP_MS` in `src/App.tsx`), the layers for what's picked are hidden with nothing picked, and the closed drawer isn't
+  made again each year.
 - The hidden `lettering` layer works round a maplibre-gl bug that left an old year's names up.
 
 ## On the iOS simulator
@@ -60,6 +64,12 @@ Measured 2026-12-24 on an iPhone 18 Pro simulator with a Release build, playing 
 
 Measured again the same day with the histories and the new timeline, playing from 1500 for 10 seconds on a very busy Mac: 186 MB at
 most, about 36 frames a second, the longest gap 0.1 s, and 3 to 4 seconds from launch to the globe. Chrome was still at 60.
+
+Measured 2026-12-26, dragging the map while it plays, before and after the three changes above:
+
+- Headless Chrome slowed 10 times, zoomed in to the states: 9 frames a second, then 22 (52 dragging without playing). Playing
+  without dragging hardly changed, 10 then 11.
+- The simulator: MapLibre's workers were busy 52 to 58% of the time, then 23 to 30%.
 
 Not measured on a phone yet.
 

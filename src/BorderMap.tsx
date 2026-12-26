@@ -39,6 +39,7 @@ type Props = {
   spot: LonLat | null
   onTap: (at: LonLat, near: boolean) => void
   onNear: () => void
+  onMove: () => void
   width: number
   height: number
   // How much of the foot of the screen the drawer covers.
@@ -47,7 +48,7 @@ type Props = {
 
 // The map holds the borders of every year at once, as tiles, and shows a year's by a filter, so nothing is sent to it as the
 // years go by.
-export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, spot, onTap, onNear, width, height, covered }: Props) {
+export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, spot, onTap, onNear, onMove, width, height, covered }: Props) {
   const ground = GROUNDS[groundName]
   const fetched = useMapStyle(false, ground.land)
   const seaFloor = useSeaFloor()
@@ -68,7 +69,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     return () => clearTimeout(timer)
   }, [mounted, everDrawn, dark])
   const night = useAnimatedStyle(() => ({ opacity: dark.value }))
-  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, onTap, onNear })
+  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, onTap, onNear, onMove })
 
   const terrain = useMemo(() => (style ? terrainSources(style, ground, drawn === style) : []), [style, drawn, ground])
   // maplibre-gl 6.23 can keep an old tile of names for good when the year changes while it's still fetching their lettering,
@@ -93,7 +94,9 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     const states = { 'source-layer': 'states', beforeId: UNDER } as const
     const fadeIn = (most: number) => ['interpolate', ['linear'], ['zoom'], STATES_ZOOM, 0, STATES_ZOOM + STATES_FADE, most] as never
     // The water covers the outer half of the line along a coast, so the whole of what's picked is brighter too.
-    const picked = { layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 2 } } as const
+    // Hidden with nothing picked, as MapLibre goes through every outline for each layer that isn't, each year.
+    const seen = (index: number | undefined) => ({ visibility: index === undefined ? 'none' : 'visible' }) as const
+    const picked = { type: 'line', paint: { 'line-color': '#ffffff', 'line-width': 2 } } as const
     const bright = { type: 'fill', paint: { 'fill-color': '#ffffff', 'fill-opacity': PICKED_BRIGHT, 'fill-antialias': false } } as const
     const isPicked = ['==', ['get', 'i'], selected ?? -1] as never
     const isPickedState = ['==', ['get', 'i'], selectedState ?? -1] as never
@@ -122,10 +125,10 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         id: 'picked',
         styleSource: TILES,
         layers: [
-          { ...outlines, ...bright, id: 'picked-bright', filter: isPicked },
-          { ...states, ...bright, id: 'picked-state-bright', filter: isPickedState },
-          { ...outlines, ...picked, id: 'picked', type: 'line', filter: isPicked },
-          { ...states, ...picked, id: 'picked-state', type: 'line', filter: isPickedState }
+          { ...outlines, ...bright, id: 'picked-bright', layout: seen(selected), filter: isPicked },
+          { ...states, ...bright, id: 'picked-state-bright', layout: seen(selectedState), filter: isPickedState },
+          { ...outlines, ...picked, id: 'picked', layout: { 'line-join': 'round', ...seen(selected) }, filter: isPicked },
+          { ...states, ...picked, id: 'picked-state', layout: { 'line-join': 'round', ...seen(selectedState) }, filter: isPickedState }
         ]
       }
     ]

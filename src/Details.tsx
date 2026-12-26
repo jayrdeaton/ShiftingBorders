@@ -1,9 +1,10 @@
 import { TouchableRipple } from '@rific/feedback-press'
-import { type ReactNode, useMemo, useState } from 'react'
+import { memo, type ReactNode, useMemo, useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
 import { Icon, Text, useTheme } from 'react-native-paper'
-import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated'
+import Animated, { type SharedValue, useAnimatedReaction, useAnimatedStyle } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 
 import { type AreaUnit, detailsOf, formatArea, formatDates, type Holder } from './facts'
 import { type BorderFile, LAST_YEAR } from './territories'
@@ -114,7 +115,23 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
 // What's under the timeline in the open drawer: the tapped place's holder that year and everyone who has held it, or with nothing
 // tapped the year's largest. The name and what goes with it don't scroll, nor do the tabs, and the tab stays as other places are tapped.
 // Always as tall, so the drawer doesn't move as the years go by.
-export function Details({ file, year, shown, selected, isState, other, onOther, asked, history, unit, height, offset, onYear, onPick }: Props) {
+export function Details(props: Props) {
+  const { height, offset } = props
+  const [seen, setSeen] = useState(false)
+  useAnimatedReaction(
+    () => height - offset.value > FADE_FROM,
+    (now, was) => {
+      if (now !== was) scheduleOnRN(setSeen, now)
+    },
+    [height]
+  )
+  return <Contents {...props} seen={seen} />
+}
+
+// In the closed drawer it stays as it was, rather than being made again for every year that plays.
+const Contents = memo(ContentsNow, (was, now) => !was.seen && !now.seen && was.height === now.height)
+
+function ContentsNow({ file, year, shown, selected, isState, other, onOther, asked, history, unit, height, offset, onYear, onPick }: Props & { seen: boolean }) {
   const { colors } = useTheme()
   const quiet = { color: colors.onSurfaceVariant }
   const { territories } = file

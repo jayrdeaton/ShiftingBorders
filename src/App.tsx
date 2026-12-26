@@ -21,6 +21,10 @@ import { Timeline } from './Timeline'
 const START_YEAR = 1914
 // How long Play stays on a year. From 1500 to today that's about two and a half minutes, one minute, or half of one.
 const PLAY_MS: Record<PlaySpeed, number> = { slow: 300, normal: 120, fast: 60 }
+// While the map is being moved it takes the years a few at a time, at the same pace, as each new one has the map make its shapes
+// again and the two together are too much for a phone. It counts as moving until this long after it last did.
+const MOVING_STEP_MS = 360
+const STILL_MS = 250
 // The least room under the timeline, where there's no home indicator.
 const MIN_FOOT = 12
 const MAX_DETAILS = 340
@@ -46,6 +50,11 @@ function Home() {
   const [error, setError] = useState<string | null>(null)
   const [year, setYear] = useState(() => clampYear(Number(query.get('year')) || START_YEAR))
   const [playing, setPlaying] = useState(false)
+  // When the map last moved.
+  const movedAt = useRef(0)
+  const noteMove = useCallback(() => {
+    movedAt.current = Date.now()
+  }, [])
   const [open, setOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   // The timeline's height, measured before the map is made, so the globe is framed above it.
@@ -71,7 +80,14 @@ function Home() {
 
   useEffect(() => {
     if (!playing) return
-    const timer = setInterval(() => setYear((now) => clampYear(now + 1)), PLAY_MS[playSpeed])
+    let owed = 0
+    const timer = setInterval(() => {
+      owed += 1
+      if (Date.now() - movedAt.current < STILL_MS && owed * PLAY_MS[playSpeed] < MOVING_STEP_MS) return
+      const step = owed
+      owed = 0
+      setYear((now) => clampYear(now + step))
+    }, PLAY_MS[playSpeed])
     return () => clearInterval(timer)
   }, [playing, playSpeed])
   if (playing && year === LAST_YEAR) setPlaying(false)
@@ -139,7 +155,7 @@ function Home() {
 
   return (
     <View style={styles.page}>
-      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} onTap={ask} onNear={readStates} width={width} height={height} covered={covered} />}
+      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} onTap={ask} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
       {!file && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
       <MapButton icon='cog' onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' style={[styles.settings, { top: insets.top + 4 }]} />
       <Drawer side='bottom' open={open} onOpen={() => setOpen(true)} onClose={close} peek={Math.max(peek, 1)} pressToToggle='handle' contentDrag='peek' contentSize height={360} backdropOpacity={0} blockingBackdrop={false} translateOffset={offset}>
