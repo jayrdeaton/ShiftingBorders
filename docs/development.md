@@ -4,24 +4,33 @@
 
 ## Data
 
-- `npm run data:build` runs three steps: `build-borders.mjs` (the outlines, `data/borders.json`), `build-facts.mjs` (`data/facts.json`)
-  and `pack.mjs`, which makes the app's two files from them, `assets/borders.db` and `public/territories.json`. `npm run data:pack`
+- `npm run data:build` runs `build-borders.mjs` (the countries, `data/borders.json`), `build-states.mjs` (the states and provinces in
+  them, `data/states.json`), `build-facts.mjs` for each (`data/facts.json`, `data/state-facts.json`) and `pack.mjs`, which makes the
+  app's three files from them, `assets/borders.db`, `public/territories.json` and `public/states.json`. `npm run data:pack`
   runs the last alone.
 - Downloads are kept in `.tiles`, `.cliopatria`, `.basemaps`, `.facts` and `.land`. `node scripts/build-borders.mjs --no-gpl` builds
   without historical-basemaps, the GPL-3.0 source; its credit in `SettingsDialog.tsx` would go as well.
 - An outline finds its Wikidata item by OpenHistoricalMap's own tag, Cliopatria's id, or the English Wikipedia article of its name.
-  Items that aren't a state or a people (battles, languages) are refused. Wikidata's API turns away more than a few requests
-  at once, so labels come from its query service.
+  Where that article is about something else of the same name (the state of Iowa, not the Iowa people), `scripts/articles.mjs` gives
+  the right one, or none. Items that aren't a state or a people (battles, languages) are refused. Wikidata's API turns away more
+  than a few requests at once, so labels come from its query service.
 - The short histories are the openings of English Wikipedia's articles, cut to whole sentences by `scripts/history.mjs`. A country that's
   still there gets its first sentence and then its history since about 1500. The first fetch takes about six minutes, since Wikipedia
   makes a build wait between asks, and one that's stopped carries on where it was.
 - `node scripts/coverage.mjs` measures the share of land with a border. It reads the countries' outlines from How Big?, a project
   next to this folder, or from a GeoJSON file given to it.
-- Adding OpenHistoricalMap's other levels or finer tiles, or all of Cliopatria, was measured to add a point at most.
+- The states are OpenHistoricalMap's levels 3 and 4, without the church's provinces, claims and disputes, or one that's a whole
+  country again. They get facts only by OpenHistoricalMap's own Wikidata tag, never by name: there's a San José in Costa Rica and
+  one in Uruguay.
+- OpenHistoricalMap often dates an outline by the year alone, so one ending in 1537 and the next starting in it were both drawn all
+  that year, and the color went dark. `handOver` in `scripts/tiles.mjs` ends the first as the next starts, and leaves out an outline
+  mapped twice.
+- Adding OpenHistoricalMap's other levels or finer tiles, or all of Cliopatria, to the countries was measured to add a point at most.
 - The Bantu peoples and the Khoisan are on historical-basemaps' map of 1500 but not its later ones, so Africa has more on it in
   1500 than in 1600.
 - OpenHistoricalMap's tiles leave out license tags, so they were looked up for these outlines and their lines on 2026-12-23
-  (CREDITS.md). Look again after building from newer tiles.
+  (CREDITS.md), and for the states on 2026-12-26. Look again after building from newer tiles. Three outlines have terms that don't
+  go with GPL-3.0 and are left out (`OTHER_TERMS` in `scripts/build-states.mjs`).
 
 ## The map
 
@@ -30,7 +39,10 @@ and a year is a filter on their dates. The app used to hand the map each year's 
 and held every outline itself: on an iPhone 12, iOS closed it for using over 2 GB (2026-12-23). Now the app holds the names, dates
 and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.ts`).
 
-- `src/aging.ts` has the old map's look: how brown, how much paper, and the year it's gone by.
+- `src/aging.ts` has the old map's look: how brown, how much paper on the land and the sea, the glow round the globe, and the year
+  it's gone by.
+- The states are drawn from `STATES_ZOOM` (`src/useCamera.ts`) in, and only the tiles of zoom 3 have them. A tap with them showing
+  opens the state, with a link to its country. `public/states.json` is read the first time the map gets that near.
 - Every layer over the map is in the tiles, the old paper too: MapLibre Native puts the app's own GeoJSON layers over all of them,
   the names with them.
 - The hidden `lettering` layer works round a maplibre-gl bug that left an old year's names up.

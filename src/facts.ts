@@ -38,8 +38,9 @@ function inYear(list: readonly Dated[] = [], year: number, most = 1): string[] {
 
 export type Details = { about?: string; article?: string; history?: string; rows: Fact[] }
 
-// What the drawer says of a territory in a year. `shown` is everything on the map then, for where it comes in size.
-export function detailsOf({ territories, facts }: BorderFile, index: number, year: number, shown: readonly number[], unit: AreaUnit): Details {
+// What the drawer says of a territory in a year. `shown` is everything on the map then, for where it comes in size, or null for a
+// state, as only some countries have theirs.
+export function detailsOf({ territories, facts }: BorderFile, index: number, year: number, shown: readonly number[] | null, unit: AreaUnit): Details {
   const territory = territories[index]
   const found = territory.f === undefined ? {} : facts[territory.f]
   const rows: Fact[] = []
@@ -47,8 +48,8 @@ export function detailsOf({ territories, facts }: BorderFile, index: number, yea
 
   const { km } = territory
   if (km) {
-    const rank = shown.filter((i) => (territories[i].km ?? 0) > km).length + 1
-    add('vector-square', 'Size', `${formatArea(km, unit)}, ${rank === 1 ? 'the largest' : `${ordinal(rank)} largest`} on the map`)
+    const rank = shown && shown.filter((i) => (territories[i].km ?? 0) > km).length + 1
+    add('vector-square', 'Size', `${formatArea(km, unit)}${rank === null ? '' : `, ${rank === 1 ? 'the largest' : `${ordinal(rank)} largest`} on the map`}`)
     const largest = territories.filter((one) => (territory.f === undefined ? one.n === territory.n : one.f === territory.f)).reduce((a, b) => ((b.km ?? 0) > (a.km ?? 0) ? b : a))
     if (largest.km && largest.km > km * 1.1) add('arrow-expand-all', 'At its largest', `${formatArea(largest.km, unit)}, in ${firstYearOf(largest)}`)
   }

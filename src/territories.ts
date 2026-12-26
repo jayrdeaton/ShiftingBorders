@@ -17,7 +17,9 @@ export type Facts = { about?: string; article?: string; history?: string; began?
 // The app's own file (scripts/pack.mjs). The outlines are the map's: here they're only packed, for a tap (tapped.ts).
 export type BorderFile = { territories: Territory[]; facts: Facts[]; lines: string; rings: string; count: number; transform: { scale: [number, number]; translate: [number, number] } }
 
-export const loadBorders = (): Promise<BorderFile> => loadFile()
+export const loadBorders = (): Promise<BorderFile> => loadFile('territories')
+// The states and provinces inside the countries, in the same form.
+export const loadStates = (): Promise<BorderFile> => loadFile('states')
 
 // A year is shown as it was at its middle, so a change shows in the year after it at the latest.
 export const momentOf = (year: number) => year + 0.5

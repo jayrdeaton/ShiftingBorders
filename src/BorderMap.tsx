@@ -5,14 +5,18 @@ import { Platform, StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 
-import { agedColors, paintingOf, PAPER, paperOf } from './aging'
+import { agedColors, agedGlow, landPaperOf, paintingOf, PAPER, seaPaperOf } from './aging'
 import { letterBlocks, momentOf, type Territory } from './territories'
 import { useBorderTiles } from './useBorderTiles'
-import { useCamera } from './useCamera'
+import { STATES_ZOOM, useCamera } from './useCamera'
 
 const TILES = 'borders'
 // Under the water, so a claim over the sea doesn't show and coasts are the map's own.
 const UNDER = 'water'
+// The states come in over this much of the zoom.
+const STATES_FADE = 0.4
+// How much white lies over the country or state picked out.
+const PICKED_BRIGHT = 0.3
 const NAME_FONT = ['Noto Sans Bold']
 // Android draws the map behind the app's window, and can leave out a part of the window with nothing over the map, so something
 // always is there, too faint to see (How Big?'s).
@@ -28,10 +32,13 @@ type Props = {
   names: boolean
   ground: GroundName
   projection: MapProjection
+  // The country picked out, or else the state.
   selected: number | undefined
+  selectedState: number | undefined
   // The spot asked about, kept in sight as the drawer rises.
   spot: LonLat | null
-  onTap: (at: LonLat) => void
+  onTap: (at: LonLat, near: boolean) => void
+  onNear: () => void
   width: number
   height: number
   // How much of the foot of the screen the drawer covers.
@@ -40,7 +47,7 @@ type Props = {
 
 // The map holds the borders of every year at once, as tiles, and shows a year's by a filter, so nothing is sent to it as the
 // years go by.
-export function BorderMap({ territories, year, names, ground: groundName, projection, selected, spot, onTap, width, height, covered }: Props) {
+export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, spot, onTap, onNear, width, height, covered }: Props) {
   const ground = GROUNDS[groundName]
   const fetched = useMapStyle(false, ground.land)
   const seaFloor = useSeaFloor()
@@ -61,7 +68,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     return () => clearTimeout(timer)
   }, [mounted, everDrawn, dark])
   const night = useAnimatedStyle(() => ({ opacity: dark.value }))
-  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, onTap })
+  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, onTap, onNear })
 
   const terrain = useMemo(() => (style ? terrainSources(style, ground, drawn === style) : []), [style, drawn, ground])
   // maplibre-gl 6.23 can keep an old tile of names for good when the year changes while it's still fetching their lettering,
@@ -72,7 +79,8 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
   const paint = useMemo(
     () => ({
       fill: { 'fill-color': ['match', ['get', 'c'], ...agedColors(year).flatMap((color, i) => [i, color]), '#888888'] as never, 'fill-opacity': 0.55, 'fill-antialias': false } satisfies MapLayer['paint'],
-      paper: { 'fill-color': PAPER, 'fill-opacity': paperOf(year), 'fill-antialias': false } satisfies MapLayer['paint']
+      landPaper: { 'fill-color': PAPER, 'fill-opacity': landPaperOf(year), 'fill-antialias': false } satisfies MapLayer['paint'],
+      seaPaper: { 'fill-color': PAPER, 'fill-opacity': seaPaperOf(year), 'fill-antialias': false } satisfies MapLayer['paint']
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the same paint until the age it's in changes
     [painting]
@@ -82,6 +90,13 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
   const sources = useMemo<MapSource[]>(() => {
     const filter = ['all', ['<=', ['get', 's'], momentOf(year)], ['>', ['get', 'e'], momentOf(year)]] as never
     const outlines = { 'source-layer': 'outlines', beforeId: UNDER } as const
+    const states = { 'source-layer': 'states', beforeId: UNDER } as const
+    const fadeIn = (most: number) => ['interpolate', ['linear'], ['zoom'], STATES_ZOOM, 0, STATES_ZOOM + STATES_FADE, most] as never
+    // The water covers the outer half of the line along a coast, so the whole of what's picked is brighter too.
+    const picked = { layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 2 } } as const
+    const bright = { type: 'fill', paint: { 'fill-color': '#ffffff', 'fill-opacity': PICKED_BRIGHT, 'fill-antialias': false } } as const
+    const isPicked = ['==', ['get', 'i'], selected ?? -1] as never
+    const isPickedState = ['==', ['get', 'i'], selectedState ?? -1] as never
     const list: MapSource[] = [
       ...terrain,
       {
@@ -89,12 +104,30 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         styleSource: TILES,
         layers: [
           { ...outlines, id: 'fill', type: 'fill', paint: paint.fill, filter },
-          { ...outlines, id: 'line', type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.8, 'line-opacity': 0.75 }, filter },
-          { ...outlines, id: 'picked', type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 3 }, filter: ['==', ['get', 'i'], selected ?? -1] as never }
+          { ...states, id: 'states', type: 'line', minzoom: STATES_ZOOM, layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.5, 'line-opacity': fadeIn(0.45) }, filter },
+          { ...outlines, id: 'line', type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.8, 'line-opacity': 0.75 }, filter }
         ]
       },
       // In the tiles too, as MapLibre Native puts the app's own shapes over every layer of the tiles', the names with them.
-      { id: 'paper', styleSource: TILES, layers: [{ id: 'paper', type: 'fill', 'source-layer': 'paper', paint: paint.paper }] }
+      {
+        id: 'paper',
+        styleSource: TILES,
+        layers: [
+          { id: 'land-paper', type: 'fill', 'source-layer': 'paper', beforeId: UNDER, paint: paint.landPaper },
+          { id: 'sea-paper', type: 'fill', 'source-layer': 'paper', paint: paint.seaPaper }
+        ]
+      },
+      // Over the paper, which would dull it.
+      {
+        id: 'picked',
+        styleSource: TILES,
+        layers: [
+          { ...outlines, ...bright, id: 'picked-bright', filter: isPicked },
+          { ...states, ...bright, id: 'picked-state-bright', filter: isPickedState },
+          { ...outlines, ...picked, id: 'picked', type: 'line', filter: isPicked },
+          { ...states, ...picked, id: 'picked-state', type: 'line', filter: isPickedState }
+        ]
+      }
     ]
     if (!canName) return list
     return [
@@ -104,6 +137,16 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         id: 'names',
         styleSource: TILES,
         layers: [
+          // Under the countries' names, which are placed first and keep their room.
+          {
+            id: 'state-names',
+            type: 'symbol',
+            'source-layer': 'state_names',
+            minzoom: STATES_ZOOM,
+            filter,
+            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'text-size': 10, 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
+            paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': 1, 'text-opacity': fadeIn(0.8) }
+          } as MapLayer,
           {
             id: 'names',
             type: 'symbol',
@@ -115,8 +158,9 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         ]
       }
     ]
-  }, [terrain, lettering, selected, year, names, paint, canName])
-  const space = useMemo(() => groundSpace(ground), [ground])
+  }, [terrain, lettering, selected, selectedState, year, names, paint, canName])
+  const glow = agedGlow(ground.glow.color, year)
+  const space = useMemo(() => groundSpace({ ...ground, glow: { ...ground.glow, color: glow } }), [ground, glow])
 
   // The gesture layer is there from the first render, as useWheel looks for it only then.
   return (

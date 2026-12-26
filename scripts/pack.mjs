@@ -1,8 +1,10 @@
-// Makes what the app loads from data/borders.json and data/facts.json (npm run data:pack):
+// Makes what the app loads from data/borders.json and data/facts.json, and data/states.json and data/state-facts.json (npm run
+// data:pack):
 // - assets/borders.db: the outlines and names as one file of vector tiles (PMTiles), which MapLibre reads by itself and filters
 //   by year. The app never holds the outlines: handing the map each year's took over 2 GB on an iPhone 12, and iOS closed it.
 // - public/territories.json: everything else, the names, dates, facts and sizes, and the outlines once more, packed small, to
 //   tell what was tapped.
+// - public/states.json: the same for the states inside the countries, in a file of its own as it's read only once one is wanted.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,14 +27,17 @@ const BUFFER = 64
 // shared borders, so neighbors stay joined.
 const WEIGHTS = [0.03, 0.008, 0.002, 0]
 
-const topo = JSON.parse(readFileSync(join(ROOT, 'data/borders.json'), 'utf8'))
-const { items, facts } = JSON.parse(readFileSync(join(ROOT, 'data/facts.json'), 'utf8'))
-const territories = topo.objects.borders.geometries.map(({ properties }) => properties)
+const read = (name) => JSON.parse(readFileSync(join(ROOT, 'data', name), 'utf8'))
+const propertiesOf = (topo) => topo.objects.borders.geometries.map(({ properties }) => properties)
+const topo = read('borders.json')
+const territories = propertiesOf(topo)
+const statesTopo = read('states.json')
+const states = propertiesOf(statesTopo)
 // What scripts/build-borders.mjs calls an outline with no name, which the map leaves unlabeled.
 const NO_NAME = 'Unnamed'
 // Names and facts with a plain hyphen for every longer dash.
 const plain = (text) => text.replace(/[\u2013\u2014]/g, '-')
-for (const one of territories) one.n = plain(one.n)
+for (const one of [...territories, ...states]) one.n = plain(one.n)
 
 function varint(out, value) {
   while (value > 127) {
@@ -80,16 +85,25 @@ function pmtiles(tiles, metadata) {
 }
 
 const weighed = presimplify(topo)
-const label = { type: 'FeatureCollection', features: territories.flatMap(({ n, s, e, a, at }, i) => (n === NO_NAME ? [] : [{ type: 'Feature', properties: { i, n, s, e, a }, geometry: { type: 'Point', coordinates: at } }])) }
+const labelsOf = (list) => ({ type: 'FeatureCollection', features: list.flatMap(({ n, s, e, a, at }, i) => (n === NO_NAME ? [] : [{ type: 'Feature', properties: { i, n, s, e, a }, geometry: { type: 'Point', coordinates: at } }])) })
+const label = labelsOf(territories)
+// The states are only drawn close in, so only the last zoom has them.
+const stateLabel = labelsOf(states)
+const stateShapes = { type: 'FeatureCollection', features: feature(statesTopo, statesTopo.objects.borders).features.flatMap(({ geometry, properties: { s, e } }, i) => (geometry ? [{ type: 'Feature', properties: { i, s, e }, geometry }] : [])) }
 // The whole world, which src/BorderMap.tsx lays over an old map as paper. To the poles, or the globe has a hole at each.
 const world = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]]] } }] } // prettier-ignore
 const cutter = (data, z) => new GeoJSONVT(data, { maxZoom: z, indexMaxZoom: 0, tolerance: 0, extent: EXTENT, buffer: BUFFER })
 const tiles = WEIGHTS.flatMap((weight, z) => {
   const { features } = feature(simplify(weighed, weight), topo.objects.borders)
   const shapes = { type: 'FeatureCollection', features: features.flatMap(({ geometry, properties: { s, e, c } }, i) => (geometry ? [{ type: 'Feature', properties: { i, s, e, c }, geometry }] : [])) }
-  const [outlines, names, paper] = [cutter(shapes, z), cutter(label, z), cutter(world, z)]
+  const cutters = { outlines: cutter(shapes, z), names: cutter(label, z), paper: cutter(world, z), ...(z === MAX_ZOOM ? { states: cutter(stateShapes, z), state_names: cutter(stateLabel, z) } : {}) }
   return Array.from({ length: 4 ** z }, (_, at) => [at % 2 ** z, Math.floor(at / 2 ** z)]).flatMap(([x, y]) => {
-    const layers = Object.fromEntries(Object.entries({ outlines: outlines.getTile(z, x, y), names: names.getTile(z, x, y), paper: paper.getTile(z, x, y) }).filter(([, tile]) => tile?.features.length))
+    const layers = Object.fromEntries(
+      Object.entries(cutters).flatMap(([name, one]) => {
+        const tile = one.getTile(z, x, y)
+        return tile?.features.length ? [[name, tile]] : []
+      })
+    )
     return Object.keys(layers).length ? [{ id: tileId(z, x, y), data: gzipSync(fromGeojsonVt(layers, { version: 2, extent: EXTENT }), { level: 9 }), z }] : []
   })
 })
@@ -99,7 +113,9 @@ const file = pmtiles(tiles, {
   vector_layers: [
     { id: 'outlines', fields: { ...fields, c: 'Number' } },
     { id: 'names', fields: { ...fields, n: 'String', a: 'Number' } },
-    { id: 'paper', fields: {} }
+    { id: 'paper', fields: {} },
+    { id: 'states', fields },
+    { id: 'state_names', fields: { ...fields, n: 'String', a: 'Number' } }
   ]
 })
 mkdirSync(join(ROOT, 'assets'), { recursive: true })
@@ -110,31 +126,35 @@ console.log(`borders.db ${(file.length / 1e6).toFixed(1)} MB, ${tiles.length} ti
 // each territory's borders by number, as how many and each one's step from the last. All varints, a step zigzagged. Which way
 // round a border runs doesn't matter to whether a spot is inside.
 const zigzag = (value) => (value < 0 ? -value * 2 - 1 : value * 2)
-const lines = []
-for (const arc of topo.arcs) {
-  varint(lines, arc.length)
-  for (const [x, y] of arc) {
-    varint(lines, zigzag(x))
-    varint(lines, zigzag(y))
+async function writeFile(name, topo, territories, { items, facts }) {
+  const lines = []
+  for (const arc of topo.arcs) {
+    varint(lines, arc.length)
+    for (const [x, y] of arc) {
+      varint(lines, zigzag(x))
+      varint(lines, zigzag(y))
+    }
   }
+  const rings = []
+  for (const { arcs } of topo.objects.borders.geometries) {
+    const list = arcs ? arcs.flat(2).map((arc) => (arc < 0 ? ~arc : arc)) : []
+    varint(rings, list.length)
+    list.forEach((arc, i) => varint(rings, zigzag(arc - (list[i - 1] ?? 0))))
+  }
+  const areas = await landAreas(feature(topo, topo.objects.borders).features)
+  const list = [...new Set(items.filter(Boolean))]
+  const text = plain(
+    JSON.stringify({
+      territories: territories.map(({ o, q, a, c, ...rest }, i) => ({ ...rest, ...(areas[i] ? { km: areas[i] } : {}), ...(items[i] ? { f: list.indexOf(items[i]) } : {}) })),
+      facts: list.map((id) => facts[id]),
+      lines: Buffer.from(lines).toString('base64'),
+      rings: Buffer.from(rings).toString('base64'),
+      count: topo.arcs.length,
+      transform: topo.transform
+    })
+  )
+  writeFileSync(join(ROOT, 'public', name), text)
+  console.log(`${name} ${(text.length / 1e6).toFixed(1)} MB, ${(gzipSync(text).length / 1e6).toFixed(1)} MB gzipped`)
 }
-const rings = []
-for (const { arcs } of topo.objects.borders.geometries) {
-  const list = arcs ? arcs.flat(2).map((arc) => (arc < 0 ? ~arc : arc)) : []
-  varint(rings, list.length)
-  list.forEach((arc, i) => varint(rings, zigzag(arc - (list[i - 1] ?? 0))))
-}
-const areas = await landAreas(feature(topo, topo.objects.borders).features)
-const list = [...new Set(items.filter(Boolean))]
-const text = plain(
-  JSON.stringify({
-    territories: territories.map(({ o, q, a, c, ...rest }, i) => ({ ...rest, ...(areas[i] ? { km: areas[i] } : {}), ...(items[i] ? { f: list.indexOf(items[i]) } : {}) })),
-    facts: list.map((id) => facts[id]),
-    lines: Buffer.from(lines).toString('base64'),
-    rings: Buffer.from(rings).toString('base64'),
-    count: topo.arcs.length,
-    transform: topo.transform
-  })
-)
-writeFileSync(join(ROOT, 'public/territories.json'), text)
-console.log(`territories.json ${(text.length / 1e6).toFixed(1)} MB, ${(gzipSync(text).length / 1e6).toFixed(1)} MB gzipped`)
+await writeFile('territories.json', topo, territories, read('facts.json'))
+await writeFile('states.json', statesTopo, states, read('state-facts.json'))

@@ -52,12 +52,15 @@ function unpack({ lines, count }: BorderFile): Omit<Lines, 'rings'> {
   return { x: x.slice(0, point), y: y.slice(0, point), starts }
 }
 
-let unpacked: { file: BorderFile; lines: Lines } | null = null
+const unpacked = new WeakMap<BorderFile, Lines>()
 
-// Unpacks the borders, once: about 2 MB, where every outline drawn out took hundreds.
+// Unpacks a file's borders, once: about 2 MB, where every outline drawn out took hundreds.
 export function readyTaps(file: BorderFile): Lines {
-  if (unpacked?.file !== file) unpacked = { file, lines: { ...unpack(file), rings: bytesOf(file.rings) } }
-  return unpacked.lines
+  const kept = unpacked.get(file)
+  if (kept) return kept
+  const lines = { ...unpack(file), rings: bytesOf(file.rings) }
+  unpacked.set(file, lines)
+  return lines
 }
 
 // Every territory that ever held a spot, by its place in the list, which goes from the largest to the smallest. A line east from

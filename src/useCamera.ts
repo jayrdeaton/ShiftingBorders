@@ -1,5 +1,5 @@
 import { type LonLat, type MapCamera, panCamera, type PinchBase, pinchBase, pinchCamera, unprojectFromScreen, useMapGlide, useWheel, worldCamera, zoomAround } from '@tastic/map'
-import { lerpCamera, type MapProjection, projectToScreen } from '@tastic/map/geo'
+import { lerpCamera, mapLibreZoom, type MapProjection, projectToScreen } from '@tastic/map/geo'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { View } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
@@ -11,18 +11,27 @@ const START_LON_LAT: LonLat = [15, 35]
 const MOVE_MS = 350
 // How close to the drawer or the screen's edge a spot may be before the map turns to it.
 const CLEAR = 40
+// How far in the map draws the states inside the countries, in MapLibre's zoom.
+export const STATES_ZOOM = 3.5
 
-type Options = { layer: RefObject<View | null>; width: number; height: number; covered: number; projection: MapProjection; spot: LonLat | null; onTap: (at: LonLat) => void }
+type Options = { layer: RefObject<View | null>; width: number; height: number; covered: number; projection: MapProjection; spot: LonLat | null; onTap: (at: LonLat, near: boolean) => void; onNear: () => void }
 
 // The map's camera, which sits clear of the drawer (`covered` points at the foot of the screen): a drag pans and glides, a pinch or
-// the wheel zooms, and a tap is handed on as a place.
-export function useCamera({ layer, width, height, covered, projection, spot, onTap }: Options) {
+// the wheel zooms, and a tap is handed on as a place, with whether the states
+// were showing. `onNear` is called as they come into sight.
+export function useCamera({ layer, width, height, covered, projection, spot, onTap, onNear }: Options) {
   const offsetOf = (foot: number) => ({ x: 0, y: -foot / 2 })
   const [startCamera] = useState<MapCamera>(() => ({ ...worldCamera(width, projection === 'globe' ? height - covered : height, projection), center: START_LON_LAT, offset: offsetOf(covered) }))
   const camera = useSharedValue(startCamera)
   const from = useSharedValue(startCamera)
   const base = useSharedValue<PinchBase | null>(null)
   const { glide, stop: stopGlide } = useMapGlide(camera)
+  useAnimatedReaction(
+    () => mapLibreZoom(camera.value) >= STATES_ZOOM,
+    (near, was) => {
+      if (near && !was) scheduleOnRN(onNear)
+    }
+  )
 
   // The map moves with the drawer, and turns to the spot if it would be under it.
   const move = useSharedValue<{ from: MapCamera; to: MapCamera } | null>(null)
@@ -80,7 +89,7 @@ export function useCamera({ layer, width, height, covered, projection, spot, onT
       else camera.set(pinchCamera(start, e.focalX, e.focalY, e.scale, width, height))
     })
   const tap = Gesture.Tap().onEnd((e, success) => {
-    if (success) scheduleOnRN(onTap, unprojectFromScreen({ ...camera.get(), width, height }, e.x, e.y))
+    if (success) scheduleOnRN(onTap, unprojectFromScreen({ ...camera.get(), width, height }, e.x, e.y), mapLibreZoom(camera.get()) >= STATES_ZOOM)
   })
 
   useWheel(layer, (x, y, pixels) => {

@@ -7,7 +7,7 @@
   "type": "commonjs",
   "main": "index.ts",
   "scripts": {
-    "data:build": "node scripts/build-borders.mjs && node scripts/build-facts.mjs && npm run data:pack",
+    "data:build": "node scripts/build-borders.mjs && node scripts/build-states.mjs && node scripts/build-facts.mjs && node scripts/build-facts.mjs states && npm run data:pack",
     "data:pack": "node scripts/pack.mjs",
     "fix": "expo lint . --fix",
     "postinstall": "patch-package && copy-maplibre-worker",

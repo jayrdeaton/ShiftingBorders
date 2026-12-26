@@ -1,15 +1,19 @@
 // Builds data/facts.json: what Wikidata (CC0) says about each state and people in data/borders.json, for the drawer. An outline
 // is matched by the Wikidata item its own source gives it, and one from historical-basemaps, which gives none, by its name's
-// English Wikipedia article, kept only if that's about a state or a people. The short history is from the item's English Wikipedia
-// article (CC BY-SA 4.0). Answers are kept in .facts; delete it to ask again.
+// English Wikipedia article (or the one articles.mjs gives it), kept only if that's about a state or a people. The short history
+// is from the item's English Wikipedia article (CC BY-SA 4.0). Answers are kept in .facts; delete it to ask again.
+// With 'states' it builds data/state-facts.json for data/states.json, matched by OpenHistoricalMap's own link alone: too many
+// states share a name with another or with a city.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { ARTICLES } from './articles.mjs'
 import { shortHistory } from './history.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const KEPT = join(ROOT, '.facts')
+const OF_STATES = process.argv[2] === 'states'
 const HEADERS = { 'user-agent': 'map-data-build/1.0' }
 // How long to wait between two asks for articles.
 const INTRODUCTION_WAIT_MS = 3000
@@ -19,6 +23,17 @@ const kept = async (name, get) => {
   const file = join(KEPT, `${name}.json`)
   if (!existsSync(file)) writeFileSync(file, JSON.stringify(await get()))
   return JSON.parse(readFileSync(file, 'utf8'))
+}
+// The same for a list of things to look up, of which only those not kept yet are asked for. null is one that has no answer.
+async function keptEach(name, keys, get) {
+  const file = join(KEPT, `${name}.json`)
+  const found = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  const wanted = [...new Set(keys)].filter((key) => found[key] === undefined)
+  if (wanted.length === 0) return found
+  const got = await get(wanted)
+  for (const key of wanted) found[key] = got[key] ?? null
+  writeFileSync(file, JSON.stringify(found))
+  return found
 }
 const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -33,11 +48,11 @@ async function ask(url, init) {
 }
 const api = (host, params) => ask(`https://${host}/w/api.php`, { method: 'POST', body: new URLSearchParams({ format: 'json', formatversion: '2', ...params }) })
 
-const { objects } = JSON.parse(readFileSync(join(ROOT, 'data/borders.json'), 'utf8'))
+const { objects } = JSON.parse(readFileSync(join(ROOT, OF_STATES ? 'data/states.json' : 'data/borders.json'), 'utf8'))
 const territories = objects.borders.geometries.map(({ properties }) => properties)
 
 const ids = territories.flatMap(({ o }) => o ?? [])
-const tags = await kept('ohm-tags', async () => {
+const tags = await kept(OF_STATES ? 'ohm-tags-states' : 'ohm-tags', async () => {
   const found = {}
   for (const part of chunks(ids, 600)) {
     const { elements } = await ask('https://overpass-api.openhistoricalmap.org/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: `[out:json][timeout:120];rel(id:${part.join()});out tags;` }) })
@@ -51,8 +66,13 @@ const given = territories.map(({ o, q }) => [q, tags[o]].find(isItem))
 // A name another outline gives an item for has that one.
 const byName = new Map()
 territories.forEach(({ n }, i) => given[i] && !byName.has(n) && byName.set(n, given[i]))
-const titles = [...new Set(territories.flatMap(({ n }, i) => (given[i] || byName.has(n) ? [] : n)))]
-const articles = await kept('articles', async () => {
+const isCorrected = territories.map(({ n }, i) => !given[i] && Object.hasOwn(ARTICLES, n))
+const titleOf = ({ n, s }) => {
+  const title = Object.hasOwn(ARTICLES, n) ? ARTICLES[n] : n
+  return typeof title === 'function' ? title(s) : title
+}
+const titles = OF_STATES ? [] : territories.flatMap((one, i) => (given[i] || (byName.has(one.n) && !isCorrected[i]) ? [] : (titleOf(one) ?? [])))
+const articles = await keptEach('articles', titles, async (titles) => {
   const found = {}
   for (const part of chunks(titles, 50)) {
     const { query } = await api('en.wikipedia.org', { action: 'query', prop: 'pageprops', redirects: '1', titles: part.join('|') })
@@ -67,10 +87,10 @@ const articles = await kept('articles', async () => {
   return found
 })
 
-const items = territories.map(({ n }, i) => given[i] ?? byName.get(n) ?? articles[n])
-const entities = await kept('entities', async () => {
+const items = OF_STATES ? given : territories.map((one, i) => given[i] ?? (isCorrected[i] ? articles[titleOf(one)] : (byName.get(one.n) ?? articles[one.n])))
+const entities = await keptEach('entities', items.filter(Boolean), async (ids) => {
   const found = {}
-  for (const part of chunks([...new Set(items.filter(Boolean))], 50)) {
+  for (const part of chunks(ids, 50)) {
     const got = await api('www.wikidata.org', { action: 'wbgetentities', ids: part.join('|'), props: 'claims|labels|descriptions|sitelinks', languages: 'en', sitefilter: 'enwiki' })
     for (const [id, { claims, labels, descriptions, sitelinks }] of Object.entries(got.entities)) {
       const wanted = Object.fromEntries(['P31', 'P36', 'P122', 'P35', 'P37', 'P38', 'P140', 'P571', 'P576', 'P1082', 'P1365', 'P1366'].flatMap((p) => (claims?.[p] ? [[p, claims[p]]] : [])))
@@ -86,16 +106,18 @@ const yearOf = (value) => {
   return found && value.precision >= 9 ? Number(found[1] + found[2]) : undefined
 }
 const linked = new Set(
-  Object.values(entities).flatMap(({ claims }) =>
-    Object.values(claims)
-      .flat()
-      .flatMap((claim) => valueOf(claim)?.id ?? [])
-  )
+  Object.values(entities)
+    .filter(Boolean)
+    .flatMap(({ claims }) =>
+      Object.values(claims)
+        .flat()
+        .flatMap((claim) => valueOf(claim)?.id ?? [])
+    )
 )
 // All at once from the query service: the API limits how often it's asked.
-const labels = await kept('labels', async () => {
+const labels = await keptEach('labels', linked, async (ids) => {
   const found = {}
-  for (const part of chunks([...linked], 3000)) {
+  for (const part of chunks(ids, 3000)) {
     const query = `SELECT ?item ?en ?mul WHERE { VALUES ?item { ${part.map((id) => `wd:${id}`).join(' ')} } OPTIONAL { ?item rdfs:label ?en FILTER(LANG(?en) = "en") } OPTIONAL { ?item rdfs:label ?mul FILTER(LANG(?mul) = "mul") } }`
     const { results } = await ask('https://query.wikidata.org/sparql', { method: 'POST', headers: { accept: 'application/sparql-results+json' }, body: new URLSearchParams({ query }) })
     for (const { item, en, mul } of results.bindings) found[item.value.split('/').at(-1)] = en?.value ?? mul?.value
@@ -125,7 +147,7 @@ for (const [i, id] of items.entries()) {
   const { claims, about, article } = entities[id]
   const kinds = names(claims.P31)
   const isState = kinds.some((kind) => STATE.test(kind))
-  if (given[i] || byName.has(territories[i].n) ? !isState && kinds.some((kind) => OTHER.test(kind)) : !isState || OTHER.test(about ?? '')) {
+  if (given[i] || isCorrected[i] || byName.has(territories[i].n) ? !isState && kinds.some((kind) => OTHER.test(kind)) : !isState || OTHER.test(about ?? '')) {
     refused++
     continue
   }
@@ -179,7 +201,7 @@ for (const [i, part] of chunks(missing, 20).entries()) {
 }
 for (const fact of Object.values(facts)) if (fact.article) fact.history = shortHistory(introductions[fact.article] ?? '')
 
-writeFileSync(join(ROOT, 'data/facts.json'), JSON.stringify({ items: items.map((id) => (facts[id] ? id : 0)), facts }))
+writeFileSync(join(ROOT, OF_STATES ? 'data/state-facts.json' : 'data/facts.json'), JSON.stringify({ items: items.map((id) => (facts[id] ? id : 0)), facts }))
 const has = (key) => Object.values(facts).filter((one) => one[key]).length
 console.log(`${items.filter((id) => facts[id]).length} of ${territories.length} outlines matched, ${Object.keys(facts).length} items (${refused} refused), ${given.filter(Boolean).length} by their source's own link`)
 console.log(['about', 'history', 'capital', 'ruler', 'government', 'language', 'faith', 'people', 'began', 'before', 'after', 'article'].map((key) => `${key} ${has(key)}`).join(', '))

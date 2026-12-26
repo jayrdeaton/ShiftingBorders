@@ -6,19 +6,33 @@ const COLORS = ['#d1495b', '#3a7ca5', '#edae49', '#5b8e3e', '#8e5ea2', '#e07a3f'
 const FULL_COLOR_YEAR = 1960
 // A step of this many years looks the same as every one, and the map is painted again only as it changes.
 const STEP = 5
-const INK = [128, 104, 74]
-const MOST_INK = 0.6
+const INK = '#80684a'
+// More than this and neighbors are hard to tell apart (Jay, 2026-12-26).
+const MOST_INK = 0.4
 export const PAPER = '#d2b684'
 const MOST_PAPER = 0.6
+// Little of it over the sea, which stops looking like water (Jay, 2026-12-26).
+const MOST_SEA_PAPER = 0.2
 
 const ageOf = (year: number) => 1 - Math.min(1, Math.max(0, (Math.floor(year / STEP) * STEP - FIRST_YEAR) / (FULL_COLOR_YEAR - FIRST_YEAR)))
 
-function faded(color: string, share: number): string {
-  const mixed = INK.map((ink, i) => Math.round(parseInt(color.slice(1 + i * 2, 3 + i * 2), 16) * (1 - share) + ink * share))
-  return `#${mixed.map((part) => part.toString(16).padStart(2, '0')).join('')}`
+const partsOf = (color: string) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
+function mixed(color: string, into: string, share: number): string {
+  const other = partsOf(into)
+  return `#${partsOf(color)
+    .map((part, i) =>
+      Math.round(part * (1 - share) + other[i] * share)
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`
 }
 
-export const agedColors = (year: number) => COLORS.map((color) => faded(color, MOST_INK * ageOf(year)))
-// How much old paper lies over the whole map.
-export const paperOf = (year: number) => MOST_PAPER * ageOf(year)
+export const agedColors = (year: number) => COLORS.map((color) => mixed(color, INK, MOST_INK * ageOf(year)))
+// How much old paper lies over the whole map, the sea with it.
+export const seaPaperOf = (year: number) => MOST_SEA_PAPER * ageOf(year)
+// And how much more under the water, so that the land has all of its paper with both.
+export const landPaperOf = (year: number) => 1 - (1 - MOST_PAPER * ageOf(year)) / (1 - seaPaperOf(year))
+// The glow round the globe, faded as the ocean beside it is.
+export const agedGlow = (color: string, year: number) => mixed(color, PAPER, seaPaperOf(year))
 export const paintingOf = (year: number) => ageOf(year)

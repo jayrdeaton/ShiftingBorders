@@ -11,9 +11,12 @@ and disappear. One React Native codebase, for iPhone, iPad, Android and the web.
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | ![The world in 1700, in older colors](docs/1700.jpg) | <img src="docs/phone.jpg" alt="Austria-Hungary in 1914, its facts in the open drawer" width="260"> |
 
-- **6,696 dated outlines** of states and peoples, joined from three open datasets.
-- **Tap a place** and the drawer opens with who held it that year: a short history, its size, people, capital, ruler, government, languages and
-  money, as far as they're known, and everyone who has held that spot since 1500.
+- **6,702 dated outlines** of states and peoples, joined from three open datasets.
+- **Tap a place** and the drawer opens with who held it that year, in three tabs: stats (its size, people, capital, ruler,
+  government, languages and money, as far as they're known), its short history from Wikipedia, and everyone who has held that spot
+  since 1500.
+- **Zoom in** and states and provinces appear inside the countries that have them: 5,142 more dated outlines. Tap one for its own
+  facts, with its country a tap away.
 - **The map ages.** It's an old one on brown paper in 1500, and its colors brighten as the years go by.
 - **Play, or step a year at a time** either way. Bars over the slider show the years when the most borders changed.
 - **Settings** for playback speed, a globe or a flat map, vivid or muted, place names, light or dark, and square kilometers or miles.
@@ -37,7 +40,7 @@ Then open http://localhost:8127. Drag the globe, scroll to zoom, and add `?year=
   behind [`@tastic/map`](https://github.com/jayrdeaton/React-Native-Game-Map).
 - **The data pipeline** (`scripts/build-borders.mjs`, `scripts/fill.mjs`) joins the tiles' pieces back into whole outlines, then
   goes year by year to find the land still blank and cuts the next source to fit it, on several processor cores at once.
-- **Every year is in one 3.9 MB file of map tiles** (`scripts/pack.mjs`), and the map shows a year by filtering on its dates. Nothing
+- **Every year is in one 4.6 MB file of map tiles** (`scripts/pack.mjs`), and the map shows a year by filtering on its dates. Nothing
   is sent to the map as the years go by, so Play keeps to 60 frames a second in a browser.
 - **The facts** (`scripts/build-facts.mjs`) are matched ahead of time, so they work offline.
 
@@ -47,10 +50,10 @@ Then open http://localhost:8127. Drag the globe, scroll to zoom, and add `?year=
 
 Each source is used only for land the ones before it leave blank:
 
-1. **[OpenHistoricalMap](https://www.openhistoricalmap.org)**, 3,524 outlines: its country-level boundaries.
-2. **[Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria)** (Seshat Global History Databank), 1,587 outlines:
+1. **[OpenHistoricalMap](https://www.openhistoricalmap.org)**, 3,503 outlines: its country-level boundaries.
+2. **[Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria)** (Seshat Global History Databank), 1,606 outlines:
    states only, traced from map images.
-3. **[historical-basemaps](https://github.com/aourednik/historical-basemaps)**, 1,585 outlines: peoples as well as states, from one
+3. **[historical-basemaps](https://github.com/aourednik/historical-basemaps)**, 1,593 outlines: peoples as well as states, from one
    map for each of 14 years, shown until the next.
 
 The share of the world's land with a border on it:
@@ -61,7 +64,7 @@ The share of the world's land with a border on it:
 | and Cliopatria          | 35%  | 51%  | 68%  | 76%  | 82%  | 96%  | 99%  |
 | and historical-basemaps | 82%  | 79%  | 80%  | 84%  | 86%  | 97%  | 100% |
 
-The facts are [Wikidata](https://www.wikidata.org)'s, found for 5,855 of the outlines, with a short history from
+The facts are [Wikidata](https://www.wikidata.org)'s, found for 5,860 of the outlines, with a short history from
 Wikipedia for nearly all of those. Sizes are measured from the outlines, on land.
 
 Where it falls short:
@@ -69,6 +72,7 @@ Where it falls short:
 - Mostly blank still: the Sahara, Africa's interior between 1600 and 1850, and some of the Americas in 1500.
 - Two sources can name one state differently ("Great Ming" and "Ming Dynasty"), so a filled part of it can look like another
   state.
+- Some countries have their states in every year, some in a few and many not at all, as far as OpenHistoricalMap has them.
 - Outlines are good to about 5 km, so they look rough zoomed in.
 - Wikidata knows some states far better than others, and few of its facts are dated.
 - Old borders were often vague or disputed. Each of these is one source's reading.

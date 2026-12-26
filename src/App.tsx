@@ -1,6 +1,6 @@
 import { Drawer } from '@rific/drawer'
 import type { LonLat } from '@tastic/map/geo'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,7 +15,7 @@ import type { PlaySpeed } from './redux/settingsSlice'
 import type { RootState } from './redux/store'
 import { SettingsDialog } from './SettingsDialog'
 import { holdersOf, readyTaps } from './tapped'
-import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders } from './territories'
+import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders, loadStates } from './territories'
 import { Timeline } from './Timeline'
 
 const START_YEAR = 1914
@@ -52,6 +52,12 @@ function Home() {
   const [timelineHeight, setTimelineHeight] = useState(0)
   // The spot tapped and all who ever held it, so the drawer follows whoever does as the years go by.
   const [asked, setAsked] = useState<{ spot: LonLat; holders: number[] } | null>(null)
+  // The states, read once the map first gets near enough to show them.
+  const [stateFile, setStateFile] = useState<BorderFile | null>(null)
+  const nearing = useRef(false)
+  // Whether the spot was tapped with the states showing, and whether the state there is wanted or its country.
+  const [near, setNear] = useState(false)
+  const [wantsState, setWantsState] = useState(false)
 
   useEffect(() => {
     loadBorders().then(setFile, (reason: Error) => setError(reason.message))
@@ -73,7 +79,15 @@ function Home() {
   const shown = useMemo(() => file?.territories.flatMap((one, i) => (isOn(one, year) ? [i] : [])) ?? [], [file, year])
   const changes = useMemo(() => (file ? changesByYear(file.territories) : []), [file])
   const history = useMemo(() => (file && asked ? historyOf(file, asked.holders) : []), [file, asked])
-  const selected = file && asked ? holderIn(file.territories, asked.holders, year) : undefined
+  const country = file && asked ? holderIn(file.territories, asked.holders, year) : undefined
+  const stateHolders = useMemo(() => (stateFile && asked && near ? holdersOf(stateFile, asked.spot) : []), [stateFile, asked, near])
+  const picked = file && country !== undefined ? file.territories[country] : undefined
+  const smallest = stateFile ? holderIn(stateFile.territories, stateHolders, year) : undefined
+  // One with the country's own name is that country, under another date or outline.
+  const state = smallest !== undefined && stateFile?.territories[smallest].n === picked?.n ? undefined : smallest
+  const stateHistory = useMemo(() => (stateFile ? historyOf(stateFile, stateHolders) : []), [stateFile, stateHolders])
+  const inState = stateFile !== null && state !== undefined && (wantsState || country === undefined)
+  const pickedName = inState ? stateFile.territories[state].n : picked?.n
 
   // How far the drawer is from open, which the facts fade by.
   const offset = useSharedValue(height)
@@ -91,16 +105,24 @@ function Home() {
     return () => back.remove()
   }, [open, close])
   const ask = useCallback(
-    (spot: LonLat) => {
+    (spot: LonLat, isNear: boolean) => {
       if (!file) return
       const holders = holdersOf(file, spot)
       // The open sea.
       if (holders.length === 0) return close()
       setAsked({ spot, holders })
+      setNear(isNear)
+      setWantsState(isNear)
       setOpen(true)
     },
     [file, close]
   )
+  const readStates = useCallback(() => {
+    if (nearing.current) return
+    nearing.current = true
+    // Without them the countries still work, and the next time the map gets near they're asked for again.
+    loadStates().then(setStateFile, () => (nearing.current = false))
+  }, [])
   const choose = (next: number) => {
     setPlaying(false)
     setYear(clampYear(next))
@@ -117,15 +139,33 @@ function Home() {
 
   return (
     <View style={styles.page}>
-      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={selected} spot={asked?.spot ?? null} onTap={ask} width={width} height={height} covered={covered} />}
+      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} onTap={ask} onNear={readStates} width={width} height={height} covered={covered} />}
       {!file && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
       <MapButton icon='cog' onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' style={[styles.settings, { top: insets.top + 4 }]} />
       <Drawer side='bottom' open={open} onOpen={() => setOpen(true)} onClose={close} peek={Math.max(peek, 1)} pressToToggle='handle' contentDrag='peek' contentSize height={360} backdropOpacity={0} blockingBackdrop={false} translateOffset={offset}>
         <View style={styles.sheet}>
           <View style={styles.timeline} onLayout={(e) => setTimelineHeight(e.nativeEvent.layout.height)}>
-            <Timeline year={year} caption={file ? (selected === undefined ? `${shown.length} states and peoples` : file.territories[selected].n) : ''} captionIcon={selected === undefined ? 'earth' : 'map-marker'} changes={changes} playing={playing} onYear={choose} onPlay={play} />
+            <Timeline year={year} caption={file ? (pickedName ?? `${shown.length} states and peoples`) : ''} captionIcon={pickedName === undefined ? 'earth' : 'map-marker'} changes={changes} playing={playing} onYear={choose} onPlay={play} />
           </View>
-          {file && <Details file={file} year={year} shown={shown} selected={selected} asked={asked !== null} history={history} unit={areaUnit} height={detailsHeight} offset={offset} onYear={choose} onPick={(i) => ask(file.territories[i].at)} />}
+          {file && (
+            <Details
+              file={inState ? stateFile : file}
+              year={year}
+              shown={shown}
+              selected={inState ? state : country}
+              isState={inState}
+              // The country a state is in, or the state in the country that was tapped.
+              other={state === undefined || country === undefined ? undefined : inState ? picked?.n : stateFile?.territories[state].n}
+              onOther={() => setWantsState(!inState)}
+              asked={asked !== null}
+              history={inState ? stateHistory : history}
+              unit={areaUnit}
+              height={detailsHeight}
+              offset={offset}
+              onYear={choose}
+              onPick={(i) => ask(file.territories[i].at, false)}
+            />
+          )}
           <View style={{ height: foot }} />
         </View>
       </Drawer>

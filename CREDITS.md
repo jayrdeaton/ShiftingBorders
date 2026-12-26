@@ -1,6 +1,6 @@
 # Credits
 
-The borders (`data/borders.json`, `assets/borders.db` and `public/territories.json`) come from the sources below. All of them were changed: simplified, cut to the land the ones
+The borders (`data/borders.json`, `data/states.json`, `assets/borders.db`, `public/territories.json` and `public/states.json`) come from the sources below. All of them were changed: simplified, cut to the land the ones
 before them leave blank, and joined together.
 
 ## Cliopatria
@@ -15,14 +15,20 @@ André Ourednik, [historical-basemaps](https://github.com/aourednik/historical-b
 ## OpenHistoricalMap
 
 [OpenHistoricalMap](https://www.openhistoricalmap.org) contributors. The outlines and most of the lines they're made of are CC0.
-About 1,570 of the 34,600 lines came from sources with their own terms, as tagged there on 2026-12-23.
+About 1,570 of the 34,600 lines the countries are made of came from sources with their own terms, as tagged there on 2026-12-23,
+and about 15,500 of the 72,800 the states inside them are, as tagged on 2026-12-26.
+
+The provinces of Spain up to 1834, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+
+- Servicio de Cartografía de la Universidad Autónoma de Madrid, base cartográfica digital del Nomenclátor de Floridablanca
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), unless it says otherwise:
 
 - Centro Nacional de Información Geográfica, Spain: [municipal boundaries](https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=LILIM)
 - [india-geodata](https://yashveeeeeeer.github.io/india-geodata/)
 - Humanitarian Data Exchange: [Mexico](https://data.humdata.org/dataset/cod-ab-mex), [Ukraine](https://data.humdata.org/dataset/cod-ab-ukr),
-  [Costa Rica](https://data.humdata.org/dataset/cod-ab-cri), and [Kazakhstan](https://data.humdata.org/dataset/cod-ab-kaz) (CC BY-IGO)
+  [Costa Rica](https://data.humdata.org/dataset/cod-ab-cri), [Ecuador](https://data.humdata.org/dataset/cod-ab-ecu) and
+  [South Africa](https://data.humdata.org/dataset/cod-ab-zaf) (both tagged "CCO 4.0"), and [Kazakhstan](https://data.humdata.org/dataset/cod-ab-kaz) (CC BY-IGO)
 - [Surveying and Mapping Authority of the Republic of Slovenia](https://ipi.eprostor.gov.si/jgp/data)
 - Ordnance Survey Ireland: [statutory boundaries, 2019](https://www.geohive.ie/datasets/osi::administrative-areas-national-statutory-boundaries-2019/about)
 - [Marine Regions](https://marineregions.org) (Flanders Marine Institute), and [doi:10.14284/633](https://doi.org/10.14284/633)
@@ -34,6 +40,8 @@ About 1,570 of the 34,600 lines came from sources with their own terms, as tagge
 - Direction Générale des Impôts, France: cadastre, 2022 (CC BY 2.0)
 - [duckarchive/map](https://github.com/duckarchive/map) (MIT)
 - National Hydrography Dataset, US Geological Survey
+- [Statbel](https://statbel.fgov.be/en/open-data/statistical-sectors-2022), Belgium: statistical sectors, 2022
+- Instituto de Estudos do Territorio (IET), Xunta de Galicia
 
 Another 112 lines, round Australia and Papua New Guinea, are tagged CC BY 4.0 there without naming a source.
 
