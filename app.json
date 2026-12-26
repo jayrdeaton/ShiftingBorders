@@ -3,7 +3,7 @@
     "name": "Shifting Borders",
     "slug": "shifting-borders",
     "owner": "jayrdeaton",
-    "version": "0.0.0",
+    "version": "1.0.0",
     "scheme": "shiftingborders",
     "updates": {
       "fallbackToCacheTimeout": 0,
