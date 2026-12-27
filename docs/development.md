@@ -124,7 +124,7 @@ Measured 2026-12-26, dragging the map while it plays, before and after the three
   without dragging hardly changed, 10 then 11.
 - The simulator: MapLibre's workers were busy 52 to 58% of the time, then 23 to 30%.
 
-Not measured on a phone yet.
+On a phone: see below.
 
 ## On the Android emulator
 
@@ -137,7 +137,31 @@ Settings, Muted, Flat, Play, and leaving the app and returning.
 - MapLibre asks for location permissions the app doesn't use, so `app.json` blocks them.
 - Memory: 261 to 283 MB through Play from 1914. The emulator was too slow to judge speed or launch time.
 
-Not tried on an Android phone yet.
+## On an Android phone
+
+Measured 2026-12-27 on an LG Stylo 6 (Android 10, 3 GB, 1080x2460), with a local release build under its own app id
+(`com.infinitetoken.ShiftingBorders.perf`), its JavaScript from just after 1.3.0 (`a3daf61`).
+
+**The globe was missing from the second launch on**, fixed the same day. With updates on, as in a store build, it was there on the
+first launch and black on all four after it. `useTiles` downloaded the three tile files and then looked each up again with
+`Asset.fromModule`, which hands back a new, empty asset each time when the app runs from its own bundle, so `tiles` stayed null.
+Now each is looked up once and kept: there on four launches of four. The table was measured with that fix.
+
+| What                              | Map frames a second | Notes                                                           |
+| --------------------------------- | ------------------- | --------------------------------------------------------------- |
+| Spinning the globe                | 13                  | 14 to 15 in later runs, 34 with none of the app's layers        |
+| Spinning, zoomed in to the states | 6                   |                                                                 |
+| Playing                           | 6                   | MapLibre's thread is busy 95% of the time, JavaScript about 80% |
+| Playing while spinning            | 5                   |                                                                 |
+| Idle                              | none drawn          |                                                                 |
+
+- The stars (`SpaceStars` in `@tastic/map`) froze the UI for up to 3.9 s at launch and 4.0 s on the first pick: each star layer had
+  a mask the size of the screen, which Android 10 draws on the CPU. The package now leaves out the stars behind the globe instead,
+  since 0.9.1. With it, the worst UI frame over four launches was 0.5 to 0.75 s, and 0.35 to 0.4 s on the pick.
+- The JavaScript is blocked for about 1.9 s soon after launch: `readyTaps` 1.5 s and `placeOf` 0.36 s.
+- A tap takes 0.5 to 0.6 s to find its place (`holdersOf`), and the first white line another 1.6 to 1.8 s of blocked JavaScript.
+- Spinning with one part of the map left out, from 13 to 15: borders 20, names 17, old paper 17, coast 15.
+- Memory: 688 MB after a pick, a zoom in and some playing.
 
 ## Icon
 
