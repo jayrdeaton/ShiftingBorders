@@ -47,6 +47,8 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
   it's gone by.
 - The states are drawn from `STATES_ZOOM` (`src/useCamera.ts`) in, and only the tiles of zoom 3 have them. A tap with them showing
   opens the state, with a link to its country. `public/states.json` is read the first time the map gets that near.
+- The map stops at `NEAREST_ZOOM` (`src/useCamera.ts`), as past it the screen can be all one color. The fit button fits a place's
+  largest part and those about it (`boxOf` in `src/tapped.ts`), so not Alaska or Hawaii with the rest of the United States.
 - The search (`src/search.ts`) knows the names in the data, and the short, native, former and later ones in `src/otherNames.ts`, so
   "USSR" finds the Soviet Union and "Persia" finds Iran too. Those name places as the data does, so check them after its names change.
   Nazi Germany and the Weimar Republic aren't there: the data has one German Reich, from 1871 to 1944. Outlines of one
@@ -66,6 +68,8 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
   was drawn as a border through Russia's far east and Fiji (119 outlines, 2026-12-26).
 - The coast line (`COAST` in `src/BorderMap.tsx`) is under @tastic/map's open sea, which hides a ring round the North Pole where the
   map's sea stops. It costs Play nothing (54.8 frames a second with it, 55.4 without, on the web slowed 6 times, 2026-12-26).
+- The names lie on the globe (`FLAT` in `src/BorderMap.tsx`), so its edge cuts them off. Facing the screen, those going round it
+  showed through from the far side until MapLibre's next look for them, about three times a second, and its fade after that.
 - The hidden `lettering` layer works round a maplibre-gl bug that left an old year's names up.
 
 ## The MapLibre patch

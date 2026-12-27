@@ -2,7 +2,7 @@ import { Drawer } from '@rific/drawer'
 import type { LonLat } from '@tastic/map/geo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { useSharedValue } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSelector } from 'react-redux'
 
@@ -16,9 +16,10 @@ import type { RootState } from './redux/store'
 import type { Found, Place } from './search'
 import { SearchPanel } from './SearchPanel'
 import { SettingsDialog } from './SettingsDialog'
-import { holdersOf, readyTaps } from './tapped'
+import { boxOf, holdersOf, readyTaps } from './tapped'
 import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders, loadStates } from './territories'
 import { Timeline } from './Timeline'
+import type { Fit } from './useCamera'
 
 const START_YEAR = 1914
 // How long Play stays on a year. From 1500 to today that's about two and a half minutes, one minute, or half of one.
@@ -31,6 +32,8 @@ const STILL_MS = 250
 const MIN_FOOT = 12
 const MAX_DETAILS = 340
 const DETAILS_SHARE = 0.4
+// Over the drawer and its handle, whose own go up to 52.
+const OVER_DRAWER = 53
 
 // '?year=1700' opens on a year.
 const query = new URLSearchParams(Platform.OS === 'web' ? window.location.search : '')
@@ -69,6 +72,7 @@ function Home() {
   // The spot tapped and all who ever held it, so the drawer follows whoever does as the years go by. For a place opened from the
   // search, its own outlines too, which come before another's there, and its size, which the map is brought to show.
   const [asked, setAsked] = useState<Asked | null>(null)
+  const [fit, setFit] = useState<Fit | null>(null)
   // The states, read once the map first gets near enough to show them.
   const [stateFile, setStateFile] = useState<BorderFile | null>(null)
   const nearing = useRef(false)
@@ -115,6 +119,8 @@ function Home() {
 
   // How far the drawer is from open, which the facts fade by.
   const offset = useSharedValue(height)
+  // The fit button rides on the drawer's top edge.
+  const riding = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }))
   const close = useCallback(() => {
     setOpen(false)
     setAsked(null)
@@ -129,8 +135,9 @@ function Home() {
     return () => back.remove()
   }, [open, close])
   const ask = useCallback(
-    (spot: LonLat, isNear: boolean) => {
+    (spot: LonLat | null, isNear: boolean) => {
       if (!file) return
+      if (!spot) return close()
       const holders = holdersOf(file, spot)
       // The open sea.
       if (holders.length === 0) return close()
@@ -152,6 +159,11 @@ function Home() {
     close()
     readStates()
     setSearching(true)
+  }
+  // The place picked out, or with none the whole world.
+  const fitMap = () => {
+    const box = !asked ? null : inState ? boxOf(stateFile, state, asked.spot) : file && country !== undefined ? boxOf(file, country, asked.spot) : null
+    setFit({ box })
   }
   const closeSearch = useCallback(() => setSearching(false), [])
   const find = useCallback(
@@ -188,7 +200,7 @@ function Home() {
 
   return (
     <View style={styles.page}>
-      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} spotKm={asked?.km} spotIsState={asked?.states !== undefined} onTap={ask} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
+      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} spotKm={asked?.km} spotIsState={asked?.states !== undefined} fit={fit} onTap={ask} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
       {!file && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
       {file && <MapButton icon='magnify' onPress={openSearch} accessibilityLabel='Search' style={[styles.search, { top: insets.top + 4 }]} />}
       <MapButton icon='cog' onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' style={[styles.settings, { top: insets.top + 4 }]} />
@@ -219,6 +231,12 @@ function Home() {
           <View style={{ height: foot }} />
         </View>
       </Drawer>
+      {/* Over the drawer, whose handle takes the presses all along its top edge. */}
+      {file && timelineHeight > 0 && !searching && (
+        <Animated.View style={[styles.fit, { bottom: timelineHeight + detailsHeight + foot + 8 }, riding]} pointerEvents='box-none'>
+          <MapButton icon='fit-to-screen-outline' onPress={fitMap} accessibilityLabel='Zoom to fit' />
+        </Animated.View>
+      )}
       {searching && file && <SearchPanel file={file} stateFile={stateFile} year={year} top={insets.top + 8} height={height} onFind={find} onClose={closeSearch} />}
       <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} />
     </View>
@@ -226,10 +244,11 @@ function Home() {
 }
 
 const styles = StyleSheet.create({
+  fit: { position: 'absolute', right: 8, zIndex: OVER_DRAWER },
   message: { color: '#ffffff', fontSize: 16, left: 0, position: 'absolute', right: 0, textAlign: 'center', top: '40%' },
   page: { backgroundColor: '#000000', flex: 1, overflow: 'hidden' },
-  search: { position: 'absolute', right: 52 },
-  settings: { position: 'absolute', right: 8 },
+  search: { position: 'absolute', right: 8 },
+  settings: { left: 8, position: 'absolute' },
   sheet: { alignSelf: 'center', maxWidth: 720, paddingHorizontal: 16, width: '100%' },
   timeline: { paddingBottom: 4, paddingTop: 8 }
 })

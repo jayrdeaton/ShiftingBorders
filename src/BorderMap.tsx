@@ -8,7 +8,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { agedColors, agedGlow, landPaperOf, paintingOf, PAPER, seaPaperOf } from './aging'
 import { letterBlocks, momentOf, type Territory } from './territories'
 import { useBorderTiles } from './useBorderTiles'
-import { STATES_ZOOM, useCamera } from './useCamera'
+import { type Fit, STATES_ZOOM, useCamera } from './useCamera'
 
 const TILES = 'borders'
 // Under the water, so a claim over the sea doesn't show and coasts are the map's own.
@@ -31,6 +31,9 @@ const STATES_FADE = 0.4
 // How much white lies over the country or state picked out.
 const PICKED_BRIGHT = 0.3
 const NAME_FONT = ['Noto Sans Bold']
+// Lying on the globe rather than facing the screen, so the globe's own edge cuts them off as they go round it. MapLibre only looks
+// for the ones that have about three times a second, and then fades them, so they showed through from the far side.
+const FLAT = { 'text-pitch-alignment': 'map', 'text-rotation-alignment': 'viewport' } as const
 // Android draws the map behind the app's window, and can leave out a part of the window with nothing over the map, so something
 // always is there, too faint to see (How Big?'s).
 const COVER = 'rgba(0, 0, 0, 0.012)'
@@ -53,7 +56,8 @@ type Props = {
   // For a place found by its name, its land in km2, which the map comes to show.
   spotKm: number | undefined
   spotIsState: boolean
-  onTap: (at: LonLat, near: boolean) => void
+  fit: Fit | null
+  onTap: (at: LonLat | null, near: boolean) => void
   onNear: () => void
   onMove: () => void
   width: number
@@ -64,7 +68,7 @@ type Props = {
 
 // The map holds the borders of every year at once, as tiles, and shows a year's by a filter, so nothing is sent to it as the
 // years go by.
-export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, spot, spotKm, spotIsState, onTap, onNear, onMove, width, height, covered }: Props) {
+export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, spot, spotKm, spotIsState, fit, onTap, onNear, onMove, width, height, covered }: Props) {
   const ground = GROUNDS[groundName]
   const fetched = useMapStyle(false, ground.land)
   const seaFloor = useSeaFloor()
@@ -85,7 +89,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     return () => clearTimeout(timer)
   }, [mounted, everDrawn, dark])
   const night = useAnimatedStyle(() => ({ opacity: dark.value }))
-  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, spotKm, spotIsState, onTap, onNear, onMove })
+  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, spotKm, spotIsState, fit, onTap, onNear, onMove })
 
   const terrain = useMemo(() => (style ? terrainSources(style, ground, drawn === style) : []), [style, drawn, ground])
   // maplibre-gl 6.23 can keep an old tile of names for good when the year changes while it's still fetching their lettering,
@@ -109,7 +113,6 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     const outlines = { 'source-layer': 'outlines', beforeId: UNDER } as const
     const states = { 'source-layer': 'states', beforeId: UNDER } as const
     const fadeIn = (most: number) => ['interpolate', ['linear'], ['zoom'], STATES_ZOOM, 0, STATES_ZOOM + STATES_FADE, most] as never
-    // The water covers the outer half of the line along a coast, so the whole of what's picked is brighter too.
     // Hidden with nothing picked, as MapLibre goes through every outline for each layer that isn't, each year.
     const seen = (index: number | undefined) => ({ visibility: index === undefined ? 'none' : 'visible' }) as const
     const picked = { type: 'line', paint: { 'line-color': '#ffffff', 'line-width': 2 } } as const
@@ -143,9 +146,17 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         styleSource: TILES,
         layers: [
           { ...outlines, ...bright, id: 'picked-bright', layout: seen(selected), filter: isPicked },
-          { ...states, ...bright, id: 'picked-state-bright', layout: seen(selectedState), filter: isPickedState },
-          { ...outlines, ...picked, id: 'picked', layout: { 'line-join': 'round', ...seen(selected) }, filter: isPicked },
-          { ...states, ...picked, id: 'picked-state', layout: { 'line-join': 'round', ...seen(selectedState) }, filter: isPickedState }
+          { ...states, ...bright, id: 'picked-state-bright', layout: seen(selectedState), filter: isPickedState }
+        ]
+      },
+      // Over the water, or it's missing along a coast: the water covers its outer half and the coast's own line the rest. Where the
+      // outline takes in the sea a country claims, it goes round that.
+      {
+        id: 'picked-line',
+        styleSource: TILES,
+        layers: [
+          { ...picked, id: 'picked', 'source-layer': 'outlines', layout: { 'line-join': 'round', ...seen(selected) }, filter: isPicked },
+          { ...picked, id: 'picked-state', 'source-layer': 'states', layout: { 'line-join': 'round', ...seen(selectedState) }, filter: isPickedState }
         ]
       }
     ]
@@ -164,7 +175,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
             'source-layer': 'state_names',
             minzoom: STATES_ZOOM,
             filter,
-            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'text-size': 10, 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
+            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, ...FLAT, 'text-size': 10, 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
             paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': 1, 'text-opacity': fadeIn(0.8) }
           } as MapLayer,
           {
@@ -172,7 +183,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
             type: 'symbol',
             'source-layer': 'names',
             filter,
-            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'text-size': ['interpolate', ['linear'], ['get', 'a'], 500, 10, 60000, 12, 900000, 16], 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
+            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, ...FLAT, 'text-size': ['interpolate', ['linear'], ['get', 'a'], 500, 10, 60000, 12, 900000, 16], 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
             paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': 1.4 }
           } as MapLayer
         ]

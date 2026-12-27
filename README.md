@@ -19,6 +19,7 @@ and disappear. One React Native codebase, for iPhone, iPad, Android and the web.
   facts, with its country a tap away.
 - **Search** for any country, people, state or province by name, whatever year it's from, or by a common short or other one, such
   as USSR or Siam. The globe turns to it, and the timeline moves to the closest year it was on the map.
+- **Zoom to fit** brings the whole of the place you picked into view, or the whole globe with none picked.
 - **The map ages.** It's an old one on brown paper in 1500, and its colors brighten as the years go by.
 - **Play, or step a year at a time** either way. Bars over the slider show the years when the most borders changed.
 - **Settings** for playback speed, a globe or a flat map, vivid or muted, place names, light or dark, and square kilometers or miles.
