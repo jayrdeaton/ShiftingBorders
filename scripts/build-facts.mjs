@@ -138,6 +138,22 @@ const dated = (claims) =>
     return name ? [[name, from ?? null, to ?? null]] : []
   })
 const names = (claims) => [...new Set(best(claims).flatMap((claim) => labels[valueOf(claim).id] ?? []))]
+// Those of the whole place, not of a part of it (P518), as Hawaiian is of Hawaii alone, and only the ones Wikidata prefers where it does.
+// Where each is of a part, as in Belgium, they're all of them.
+const ofWhole = (claims) => {
+  const unlimited = best(claims).filter((claim) => !claim.qualifiers?.P518)
+  const whole = unlimited.length ? unlimited : best(claims)
+  const preferred = whole.filter((claim) => claim.rank === 'preferred')
+  return names(preferred.length ? preferred : whole)
+}
+// The first few, and how many more there are.
+const MOST_NAMED = 4
+const shortened = (list) => (list.length > MOST_NAMED ? [...list.slice(0, MOST_NAMED - 1), `and ${list.length - MOST_NAMED + 1} more`] : list)
+// Where Wikidata has them wrong. It marks the United States' English as out of date, for being made official only in 2025, prefers one
+// of two languages for Kyrgyzstan and the Islamic Republic of Afghanistan, and Azerbaijan's sign language to Azerbaijani, and has a
+// people, the Kalmyks, among the Don Cossacks' religions.
+const LANGUAGES = { Q30: ['English'], Q813: ['Kyrgyz', 'Russian'], Q30747910: ['Pashto', 'Persian'], Q227: ['Azerbaijani'] }
+const FAITHS = { Q1057292: ['Eastern Orthodoxy', 'Old Believers', 'Tibetan Buddhism'] }
 // None at all where there are many, as any few of them would mislead.
 const few = (claims) => (names(claims).length > 3 ? [] : names(claims))
 
@@ -171,9 +187,9 @@ for (const [i, id] of items.entries()) {
     capital: dated(claims.P36),
     ruler: rulers,
     government: dated(claims.P122),
-    language: names(claims.P37).slice(0, 3),
+    language: shortened(LANGUAGES[id] ?? ofWhole(claims.P37)),
     money: dated(claims.P38),
-    faith: names(claims.P140).slice(0, 3),
+    faith: shortened(FAITHS[id] ?? ofWhole(claims.P140)),
     // One count for every few years, whole.
     people: people.sort((a, b) => a[0] - b[0]).filter(([year], k, all) => k === all.length - 1 || Math.floor(all[k + 1][0] / 5) > Math.floor(year / 5)),
     before: few(claims.P1365),

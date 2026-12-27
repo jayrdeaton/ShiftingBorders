@@ -23,6 +23,9 @@
   country again. They get facts only by OpenHistoricalMap's own Wikidata tag, never by name alone: there's a San José in Costa Rica and
   one in Uruguay. An outline without the tag, as Texas' are since 2000, has the facts of the one of its name in that place that ends as it
   starts, or starts as it ends. One with years between them doesn't: an Inca province isn't the department of Peru with its name now.
+- Languages and religions are those Wikidata gives for the whole place, not for a part of it, and the ones it prefers where it does. Past
+  four, they're the first three and "and 9 more". `LANGUAGES` and `FAITHS` in `build-facts.mjs` correct the few it has wrong: without them
+  the United States has no English.
 - OpenHistoricalMap often dates an outline by the year alone, so one ending in 1537 and the next starting in it were both drawn all
   that year, and the color went dark. `handOver` in `scripts/tiles.mjs` ends the first as the next starts, and leaves out an outline
   mapped twice.
