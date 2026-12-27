@@ -8,6 +8,8 @@ const NEAR_SHARE = 0.4
 const NEAR_DEGREES = 2
 // The least of the largest part's size another is worth fitting at.
 const SPECK = 0.005
+// How many ways out from its middle a part's furthest points are found.
+const WAYS = 16
 
 export type Lines = { x: Int32Array; y: Int32Array; starts: Uint32Array; rings: Uint8Array }
 
@@ -97,6 +99,8 @@ export function holdersOf(file: BorderFile, [lon, lat]: LonLat): number[] {
 }
 
 type Box = { west: number; south: number; east: number; north: number }
+// With the furthest points of its lines each way, as a box's own corners can be well off its land.
+type Part = Box & { ends: LonLat[] }
 
 const around = (a: Box, b: Box): Box => ({ west: Math.min(a.west, b.west), south: Math.min(a.south, b.south), east: Math.max(a.east, b.east), north: Math.max(a.north, b.north) })
 // How much narrower a degree of longitude is there than at the equator.
@@ -105,12 +109,13 @@ const shrinkOf = ({ south, north }: Box) => Math.max(0.1, Math.cos((((south + no
 const sizeOf = (box: Box) => (box.east - box.west) * (box.north - box.south) * shrinkOf(box)
 
 // A box for each part of an outline. Lines that meet end to end are one part.
-function partsOf(file: BorderFile, index: number): Box[] {
+function partsOf(file: BorderFile, index: number): Part[] {
   const { x, y, starts, rings } = readyTaps(file)
   const { scale, translate } = file.transform
   const { next, signed } = reader(rings)
   for (let i = 0; i < index; i++) for (let left = next(); left > 0; left--) next()
-  const boxes: Box[] = []
+  const boxes: Part[] = []
+  const lonLat = (i: number): LonLat => [x[i] * scale[0] + translate[0], y[i] * scale[1] + translate[1]]
   const into: number[] = []
   const partAt = new Map<number, number>()
   const rootOf = (part: number) => {
@@ -121,14 +126,15 @@ function partsOf(file: BorderFile, index: number): Box[] {
   for (let left = next(); left > 0; left--) {
     line += signed()
     const [first, last] = [starts[line], starts[line + 1] - 1]
-    let [west, east, south, north] = [x[first], x[first], y[first], y[first]]
+    let [west, east, south, north] = [first, first, first, first]
     for (let i = first + 1; i <= last; i++) {
-      if (x[i] < west) west = x[i]
-      else if (x[i] > east) east = x[i]
-      if (y[i] < south) south = y[i]
-      else if (y[i] > north) north = y[i]
+      if (x[i] < x[west]) west = i
+      else if (x[i] > x[east]) east = i
+      if (y[i] < y[south]) south = i
+      else if (y[i] > y[north]) north = i
     }
-    const part = boxes.push({ west: west * scale[0] + translate[0], south: south * scale[1] + translate[1], east: east * scale[0] + translate[0], north: north * scale[1] + translate[1] }) - 1
+    const ends = [west, south, east, north].map(lonLat)
+    const part = boxes.push({ west: ends[0][0], south: ends[1][1], east: ends[2][0], north: ends[3][1], ends }) - 1
     into.push(part)
     for (const end of [first, last]) {
       const spot = x[end] * 2 ** 24 + y[end]
@@ -136,7 +142,11 @@ function partsOf(file: BorderFile, index: number): Box[] {
       if (met === undefined) partAt.set(spot, part)
       else {
         const [a, b] = [rootOf(met), rootOf(part)]
-        if (a !== b) boxes[a] = around(boxes[a], boxes[b])
+        if (a !== b) {
+          const { ends } = boxes[a]
+          for (const each of boxes[b].ends) ends.push(each)
+          boxes[a] = { ...around(boxes[a], boxes[b]), ends }
+        }
         into[b] = a
       }
     }
@@ -165,14 +175,52 @@ function withNear(start: Box, parts: readonly Box[]): Box {
   return box
 }
 
-// The box to fit the map to for an outline: its largest part and those about it, or if the spot isn't there, the part it's in. So
-// not the United States with Hawaii, but Hawaii if that's where the tap was.
-export function boxOf(file: BorderFile, index: number, [lon, lat]: LonLat): MercatorBounds | null {
+// The furthest of a part's points each way.
+function furthest({ ends }: Part): LonLat[] {
+  const found = new Set<LonLat>()
+  for (let way = 0; way < WAYS; way++) {
+    const [across, up] = [Math.cos((2 * Math.PI * way) / WAYS), Math.sin((2 * Math.PI * way) / WAYS)]
+    let far = ends[0]
+    for (const end of ends) if (end[0] * across + end[1] * up > far[0] * across + far[1] * up) far = end
+    found.add(far)
+  }
+  return [...found]
+}
+
+// The smallest box about them all, whichever way round the world that is.
+function aroundAll(boxes: readonly Box[]): Box {
+  const turned = boxes
+    .map((box) => {
+      const turn = 360 * Math.floor((box.west + 180) / 360)
+      return { ...box, west: box.west - turn, east: box.east - turn }
+    })
+    .sort((a, b) => a.west - b.west)
+  // It starts after the widest gap.
+  let reach = Math.max(...turned.map(({ east }) => east)) - 360
+  let [west, east, widest] = [turned[0].west, reach + 360, turned[0].west - reach]
+  reach = turned[0].east
+  for (const box of turned) {
+    if (box.west - reach > widest) [west, east, widest] = [box.west, reach + 360, box.west - reach]
+    reach = Math.max(reach, box.east)
+  }
+  return { west, east, south: Math.min(...boxes.map(({ south }) => south)), north: Math.max(...boxes.map(({ north }) => north)) }
+}
+
+const boundsOf = ({ west, south, east, north }: Box): MercatorBounds => ({ minX: mercatorX(west), maxX: mercatorX(east), minY: mercatorY(north), maxY: mercatorY(south) })
+
+export type Extent = { box: MercatorBounds; whole: MercatorBounds | null; ends: LonLat[] }
+
+// What to fit the map to for an outline. `box` is about its largest part and those near it, or if the spot isn't there, the part it's
+// in: so not the United States with Alaska, but Alaska if that's where the tap was. `whole` is about every part but the specks, or null
+// if that's no more than `box`, and `ends` are the furthest points of those parts, which are all in sight when it is.
+export function extentOf(file: BorderFile, index: number, [lon, lat]: LonLat): Extent | null {
   const parts = partsOf(file, index).sort((a, b) => sizeOf(b) - sizeOf(a))
   if (parts.length === 0) return null
   const holds = ({ west, south, east, north }: Box) => lat >= south && lat <= north && [lon - 360, lon, lon + 360].some((at) => at >= west && at <= east)
   const most = withNear(parts[0], parts)
   const tapped = holds(most) ? undefined : parts.findLast(holds)
-  const { west, south, east, north } = tapped ? withNear(tapped, parts) : most
-  return { minX: mercatorX(west), maxX: mercatorX(east), minY: mercatorY(north), maxY: mercatorY(south) }
+  const box = tapped ? withNear(tapped, parts) : most
+  const counted = parts.filter((part) => sizeOf(part) > sizeOf(parts[0]) * SPECK)
+  const isIn = (part: Box) => part.south >= box.south && part.north <= box.north && [-360, 0, 360].some((turn) => part.west + turn >= box.west && part.east + turn <= box.east)
+  return { box: boundsOf(box), whole: counted.every(isIn) ? null : boundsOf(aroundAll([box, ...counted])), ends: counted.flatMap(furthest) }
 }

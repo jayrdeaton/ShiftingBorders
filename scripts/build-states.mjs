@@ -22,6 +22,8 @@ const NOT_A_STATE = /disput|\bclaim|misclaimed|proposed state|uncertain boundary
 // Outlines OpenHistoricalMap tags with terms that don't go with this app's GPL-3.0, looked up 2026-12-26 (docs/development.md):
 // Córdoba (CC BY-SA 3.0), and Corsica since 1970 and with Provence in the 1960s (ODbL).
 const OTHER_TERMS = new Set([2803889, 2963973, 2964048])
+// A whole country again too, but one that's had others cut out of it (overlaps.mjs): the Netherlands with Luxembourg, and the Oregon Country.
+const COUNTRIES = new Set([2841617, 2877907])
 // How nearly a country's own outline one has to be to be that country again: the share of the larger's size, and degrees.
 const SAME_SIZE = 0.9
 const SAME_EDGE = 0.5
@@ -42,7 +44,7 @@ const sizeOf = (polygons) => polygons.reduce((sum, [ring]) => sum + Math.abs(are
 await fetchTiles()
 const { found, width } = readTiles(LEVELS, FROM_YEAR)
 const all = found.size
-for (const [id, { p }] of found) if (KINDS.has(p.border_type) || p.type !== 'administrative' || !(p.name_en ?? p.name) || NOT_A_STATE.test(p.name_en ?? p.name) || OTHER_TERMS.has(-id)) found.delete(id)
+for (const [id, { p }] of found) if (KINDS.has(p.border_type) || p.type !== 'administrative' || !(p.name_en ?? p.name) || NOT_A_STATE.test(p.name_en ?? p.name) || OTHER_TERMS.has(-id) || COUNTRIES.has(-id)) found.delete(id)
 const joined = await joinedOnce(`states-${FROM_YEAR}`, found, width)
 const { lon, lat } = degrees(width)
 const entries = placed(

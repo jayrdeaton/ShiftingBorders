@@ -11,7 +11,7 @@ and disappear. One React Native codebase, for iPhone, iPad, Android and the web.
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | ![The world in 1700, in older colors](docs/1700.jpg) | <img src="docs/phone.jpg" alt="Austria-Hungary in 1914, its facts in the open drawer" width="260"> |
 
-- **6,702 dated outlines** of states and peoples, joined from three open datasets.
+- **7,253 dated outlines** of states and peoples, joined from three open datasets.
 - **Tap a place** and the drawer opens with who held it that year, in three tabs: stats (its size, people, capital, ruler,
   government, languages and money, as far as they're known), its short history from Wikipedia, and everyone who has held that spot
   since 1500.
@@ -19,7 +19,8 @@ and disappear. One React Native codebase, for iPhone, iPad, Android and the web.
   facts, with its country a tap away.
 - **Search** for any country, people, state or province by name, whatever year it's from, or by a common short or other one, such
   as USSR or Siam. The globe turns to it, and the timeline moves to the closest year it was on the map.
-- **Zoom to fit** brings the whole of the place you picked into view, or the whole globe with none picked.
+- **Zoom to fit** brings the place you picked into view, or the whole globe with none picked. Press it again for the parts of the place
+  that are far off, like Alaska. It pulses when some of a place you pick is out of view.
 - **The map ages.** It's an old one on brown paper in 1500, and its colors brighten as the years go by.
 - **Play, or step a year at a time** either way. Bars over the slider show the years when the most borders changed.
 - **Settings** for playback speed, a globe or a flat map, vivid or muted, place names, light or dark, and square kilometers or miles.
@@ -43,7 +44,7 @@ Then open http://localhost:8127. Drag the globe, scroll to zoom, and add `?year=
   behind [`@tastic/map`](https://github.com/jayrdeaton/React-Native-Game-Map).
 - **The data pipeline** (`scripts/build-borders.mjs`, `scripts/fill.mjs`) joins the tiles' pieces back into whole outlines, then
   goes year by year to find the land still blank and cuts the next source to fit it, on several processor cores at once.
-- **Every year is in one 4.6 MB file of map tiles** (`scripts/pack.mjs`), and the map shows a year by filtering on its dates. Nothing
+- **Every year is in one 5.1 MB file of map tiles** (`scripts/pack.mjs`), and the map shows a year by filtering on its dates. Nothing
   is sent to the map as the years go by, so Play keeps to 60 frames a second in a browser.
 - **The facts** (`scripts/build-facts.mjs`) are matched ahead of time, so they work offline.
 

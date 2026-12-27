@@ -1,10 +1,12 @@
 import { type LonLat, type MapCamera, panCamera, type PinchBase, pinchBase, pinchCamera, unprojectFromScreen, useMapGlide, useWheel, worldCamera, zoomAround } from '@tastic/map'
-import { boundsCenter, fitCamera, flightMs, lerpCamera, mapLibreZoom, type MapProjection, type MercatorBounds, projectToScreen, TILE_SIZE } from '@tastic/map/geo'
+import { boundsCenter, boundsInView, fitCamera, flightMs, lerpCamera, mapLibreZoom, type MapProjection, type MercatorBounds, mercatorX, mercatorY, projectToScreen, TILE_SIZE } from '@tastic/map/geo'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { View } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
 import { cancelAnimation, useAnimatedReaction, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
+
+import type { Extent } from './tapped'
 
 const PIXELS_PER_ZOOM = 300
 // The nearest the map comes, about 75 miles across a phone: the outlines are good to about 5 km, and further in the screen can be all
@@ -13,9 +15,15 @@ const NEAREST_ZOOM = 8
 const START_LON_LAT: LonLat = [15, 35]
 const MOVE_MS = 350
 // A double tap brings the map one zoom nearer, twice as large. The second tap must come this soon after the first, and a single one waits
-// as long to be sure it's alone.
+// as long to be sure it's alone. Its place is picked out meanwhile (onTouch).
 const DOUBLE_TAP_ZOOM = 1
 const DOUBLE_TAP_MS = 250
+// The second tap's own touch can come just after the double tap it makes.
+const QUIET_MS = 100
+const clock = () => {
+  'worklet'
+  return Date.now()
+}
 const ZOOM_MS = 300
 // How close to the drawer or the screen's edge a spot may be before the map turns to it.
 const CLEAR = 40
@@ -32,19 +40,23 @@ const KM_PER_DEGREE = 111.2
 // How often a moving map says so.
 const MOVE_NOTICE_MS = 100
 
-// What the fit button brings the map to: a place's box, or without one the whole world. A new one each press.
-export type Fit = { box: MercatorBounds | null }
+// How often the map is looked at again while it's on its way to a new spot.
+const SETTLE_MS = 100
+
+// What the fit button brings the map to: a place's box, or without one the whole world. If the map is still where that brought it, then
+// the box about every part of the place (`whole`), when there's more of it. A new one each press.
+export type Fit = { box: MercatorBounds | null; whole: MercatorBounds | null }
 
 // The camera with its middle in the part of the screen clear of the drawer. A flat one has no offset of its own (its taps would be
 // read as if it weren't there), so its middle is moved.
 const clearOf = (view: MapCamera, foot: number, height: number) => (view.projection === 'globe' ? { ...view, offset: { x: 0, y: -foot / 2 } } : { ...panCamera(view, 0, -foot / 2, height), offset: { x: 0, y: 0 } })
 
-type Options = { layer: RefObject<View | null>; width: number; height: number; covered: number; projection: MapProjection; spot: LonLat | null; spotKm: number | undefined; spotIsState: boolean; fit: Fit | null; onTap: (at: LonLat | null, near: boolean) => void; onNear: () => void; onMove: () => void }
+type Options = { layer: RefObject<View | null>; width: number; height: number; covered: number; projection: MapProjection; spot: LonLat | null; spotKm: number | undefined; spotIsState: boolean; isState: boolean; fit: Fit | null; extent: () => Extent | null; onHidden: () => void; onTouch: (at: LonLat | null, near: boolean) => void; onTap: () => void; onUntouch: () => void; onNear: () => void; onMove: () => void }
 
 // The map's camera, which sits clear of the drawer (`covered` points at the foot of the screen): a drag pans and glides, a pinch, the
 // wheel or a double tap zooms, and a tap is handed on as a place, or none for the space round the globe, with whether the states
-// were showing. `onNear` is called as they come into sight, and `onMove` over and over while the map moves, whatever moves it.
-export function useCamera({ layer, width, height, covered, projection, spot, spotKm, spotIsState, fit, onTap, onNear, onMove }: Options) {
+// were showing. `onHidden` is called if some of a newly picked place (`extent`) is out of sight once the map is still. `onNear` is called as they come into sight, and `onMove` over and over while the map moves, whatever moves it.
+export function useCamera({ layer, width, height, covered, projection, spot, spotKm, spotIsState, isState, fit, extent, onHidden, onTouch, onTap, onUntouch, onNear, onMove }: Options) {
   const isGlobe = projection === 'globe'
   const [startCamera] = useState<MapCamera>(() => clearOf({ ...worldCamera(width, isGlobe ? height - covered : height, projection), center: START_LON_LAT }, covered, height))
   const camera = useSharedValue(startCamera)
@@ -140,13 +152,45 @@ export function useCamera({ layer, width, height, covered, projection, spot, spo
     const now = camera.get()
     // The whole globe stays turned as it is.
     const world = isGlobe ? { ...now, zoom: worldCamera(width, height - covered, projection).zoom } : clearOf(worldCamera(width, height, projection), covered, height)
-    const view = fit.box ? fitCamera(fit.box, width, height, FIT_FILL, { top: 0, right: 0, bottom: covered, left: 0 }, projection) : world
-    // Held to the limit about the place's middle, as the flat map's own is behind the drawer.
-    const held = view.zoom > NEAREST_ZOOM && fit.box ? zoomAround(boundsCenter(fit.box), width / 2, (height - covered) / 2, NEAREST_ZOOM, width, height, undefined, view) : view
-    const to = { ...held, offset: { x: 0, y: isGlobe ? -covered / 2 : 0 } }
+    const viewOf = (box: MercatorBounds | null) => {
+      const view = box ? fitCamera(box, width, height, FIT_FILL, { top: 0, right: 0, bottom: covered, left: 0 }, projection) : world
+      // Held to the limit about the place's middle, as the flat map's own is behind the drawer.
+      const held = view.zoom > NEAREST_ZOOM && box ? zoomAround(boundsCenter(box), width / 2, (height - covered) / 2, NEAREST_ZOOM, width, height, undefined, view) : view
+      return { ...held, offset: { x: 0, y: isGlobe ? -covered / 2 : 0 } }
+    }
+    const near = viewOf(fit.box)
+    // Where the map last went, which a finger on it since then has cleared.
+    const at = move.get()?.to
+    const isThere = at?.zoom === near.zoom && at.center[0] === near.center[0] && at.center[1] === near.center[1]
+    const to = fit.whole && isThere ? viewOf(fit.whole) : near
     fly(now, to, flightMs(now, to, width))
-  }, [fit, covered, projection, isGlobe, width, height, camera, fly])
+  }, [fit, covered, projection, isGlobe, width, height, camera, move, fly])
 
+  const extentNow = useRef(extent)
+  useEffect(() => {
+    extentNow.current = extent
+  }, [extent])
+  // Not as the borders change with the years, nor as the map is moved.
+  useEffect(() => {
+    if (!spot) return
+    const look = () => {
+      if (move.get() && moved.get() < 1) {
+        timer = setTimeout(look, SETTLE_MS)
+        return
+      }
+      const frame = { ...camera.get(), width, height }
+      const isSeen = ([lon, lat]: LonLat) => {
+        const [x, y] = [mercatorX(lon), mercatorY(lat)]
+        return boundsInView({ minX: x, maxX: x, minY: y, maxY: y }, frame, { top: 0, right: 0, bottom: covered, left: 0 })
+      }
+      if (extentNow.current()?.ends.some((end) => !isSeen(end))) onHidden()
+    }
+    let timer = setTimeout(look, MOVE_MS + SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [spot, isState, covered, width, height, camera, move, moved, onHidden])
+
+  const isWaiting = useSharedValue(false)
+  const quietUntil = useSharedValue(0)
   const pan = Gesture.Pan()
     .maxPointers(1)
     .onBegin(() => stopGlide())
@@ -166,14 +210,23 @@ export function useCamera({ layer, width, height, covered, projection, spot, spo
       if (!start || start.pointers !== e.numberOfPointers) base.set(pinchBase(camera.get(), width, height, e.focalX, e.focalY, e.scale, e.numberOfPointers))
       else camera.set(pinchCamera(start, e.focalX, e.focalY, Math.min(e.scale, start.scale * 2 ** (NEAREST_ZOOM - start.zoom)), width, height))
     })
-  const tap = Gesture.Tap().onEnd((e, success) => {
-    if (!success) return
+  // A tap as soon as the finger lifts, which is then either one alone (onTap) or the first of two, or of a drag (onUntouch).
+  const touch = Gesture.Tap().onEnd((e, success) => {
+    if (!success || isWaiting.get() || clock() < quietUntil.get()) return
+    isWaiting.set(true)
     const frame = { ...camera.get(), width, height }
     const at = unprojectFromScreen(frame, e.x, e.y)
     // Off the globe that's the nearest place on its edge.
     const back = projectToScreen(frame, at[0], at[1])
     const isOff = isGlobe && Math.hypot(back.x - e.x, back.y - e.y) > EDGE_SLOP
-    scheduleOnRN(onTap, isOff ? null : at, mapLibreZoom(frame) >= STATES_ZOOM)
+    scheduleOnRN(onTouch, isOff ? null : at, mapLibreZoom(frame) >= STATES_ZOOM)
+  })
+  const tap = Gesture.Tap().onFinalize((_, success) => {
+    if (!isWaiting.get()) return
+    isWaiting.set(false)
+    if (success) return scheduleOnRN(onTap)
+    quietUntil.set(clock() + QUIET_MS)
+    scheduleOnRN(onUntouch)
   })
 
   const doubleTap = Gesture.Tap()
@@ -194,5 +247,5 @@ export function useCamera({ layer, width, height, covered, projection, spot, spo
     camera.set(zoomAround(unprojectFromScreen({ ...view, width, height }, x, y), x, y, Math.min(NEAREST_ZOOM, view.zoom - pixels / PIXELS_PER_ZOOM), width, height, undefined, view))
   })
 
-  return { camera, startCamera, gesture: Gesture.Race(Gesture.Exclusive(doubleTap, tap), Gesture.Simultaneous(pan, pinch)) }
+  return { camera, startCamera, gesture: Gesture.Simultaneous(touch, Gesture.Race(Gesture.Exclusive(doubleTap, tap), Gesture.Simultaneous(pan, pinch))) }
 }

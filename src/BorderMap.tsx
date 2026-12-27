@@ -7,6 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 
 import { agedColors, agedGlow, landPaperOf, paintingOf, PAPER, seaPaperOf } from './aging'
 import { inRuns, type Outline, type Runs } from './shoreline'
+import type { Extent } from './tapped'
 import { letterBlocks, momentOf, type Territory } from './territories'
 import { type Fit, STATES_ZOOM, useCamera } from './useCamera'
 import { useTiles } from './useTiles'
@@ -34,6 +35,10 @@ const COAST: MapSource = {
 const STATES_FADE = 0.4
 // How much white lies over the country or state picked out.
 const PICKED_BRIGHT = 0.3
+// How long the white line takes to come in, as it's ready a little after the place has lit up. It goes at once.
+const OUTLINE_MS = 150
+// iOS sets a layer's paint in no order, so a change of the length could come after the change it's for.
+const GOES_MS = Platform.OS === 'web' ? 0 : OUTLINE_MS
 const NAME_FONT = ['Noto Sans Bold']
 // Lying on the globe rather than facing the screen, so the globe's own edge cuts them off as they go round it. MapLibre only looks
 // for the ones that have about three times a second, and then fades them, so they showed through from the far side.
@@ -63,7 +68,13 @@ type Props = {
   spotKm: number | undefined
   spotIsState: boolean
   fit: Fit | null
-  onTap: (at: LonLat | null, near: boolean) => void
+  // How far the place picked out goes, and what to call if some of it is out of sight once the map has settled on it.
+  extent: () => Extent | null
+  onHidden: () => void
+  // A tap at once, and then once it's known to be one alone, or not.
+  onTouch: (at: LonLat | null, near: boolean) => void
+  onTap: () => void
+  onUntouch: () => void
   onNear: () => void
   onMove: () => void
   width: number
@@ -74,7 +85,7 @@ type Props = {
 
 // The map holds the borders of every year at once, as tiles, and shows a year's by a filter, so nothing is sent to it as the
 // years go by.
-export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, outline, spot, spotKm, spotIsState, fit, onTap, onNear, onMove, width, height, covered }: Props) {
+export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, outline, spot, spotKm, spotIsState, fit, extent, onHidden, onTouch, onTap, onUntouch, onNear, onMove, width, height, covered }: Props) {
   const ground = GROUNDS[groundName]
   const fetched = useMapStyle(false, ground.land)
   const seaFloor = useSeaFloor()
@@ -95,7 +106,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     return () => clearTimeout(timer)
   }, [mounted, everDrawn, dark])
   const night = useAnimatedStyle(() => ({ opacity: dark.value }))
-  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, spotKm, spotIsState, fit, onTap, onNear, onMove })
+  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, spotKm, spotIsState, isState: selectedState !== undefined, fit, extent, onHidden, onTouch, onTap, onUntouch, onNear, onMove })
 
   const terrain = useMemo(() => (style ? terrainSources(style, ground, drawn === style) : []), [style, drawn, ground])
   // maplibre-gl 6.23 can keep an old tile of names for good when the year changes while it's still fetching their lettering,
@@ -123,7 +134,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     const seen = (index: number | undefined) => ({ visibility: index === undefined ? 'none' : 'visible' }) as const
     // A layer keeps the tiles' layer it starts with, so the countries' borders and the states' have one each.
     const [ofCountry, ofState] = selected === undefined ? [null, outline] : [outline, null]
-    const white = (id: string, sourceLayer: string, runs: Runs | undefined) => ({ id, type: 'line', 'source-layer': sourceLayer, layout: { 'line-join': 'round', 'line-cap': 'round', visibility: runs?.length ? 'visible' : 'none' }, paint: { 'line-color': '#ffffff', 'line-width': 2 }, filter: inRuns(runs ?? []) }) as const
+    const white = (id: string, sourceLayer: string, runs: Runs | undefined) => ({ id, type: 'line', 'source-layer': sourceLayer, layout: { 'line-join': 'round', 'line-cap': 'round', visibility: runs?.length ? 'visible' : 'none' }, paint: { 'line-opacity-transition': { duration: outline ? OUTLINE_MS : GOES_MS, delay: 0 }, 'line-opacity': outline ? 1 : 0, 'line-color': '#ffffff', 'line-width': 2 }, filter: inRuns(runs ?? []) }) as const
     const bright = { type: 'fill', paint: { 'fill-color': '#ffffff', 'fill-opacity': PICKED_BRIGHT, 'fill-antialias': false } } as const
     const isPicked = ['==', ['get', 'i'], selected ?? -1] as never
     const isPickedState = ['==', ['get', 'i'], selectedState ?? -1] as never

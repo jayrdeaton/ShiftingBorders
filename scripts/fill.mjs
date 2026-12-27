@@ -47,7 +47,7 @@ const cellKm2 = (row) => (CELL * KM) ** 2 * Math.cos(((-90 + (row + 0.5) * CELL)
 const polygonsOf = ({ type, coordinates }) => (type === 'Polygon' ? [coordinates] : coordinates)
 
 // The grid's cells whose middles lie in some polygons (degrees), a row at a time.
-function cellsOf(polygons) {
+export function cellsOf(polygons) {
   const crossings = new Map()
   for (const polygon of polygons)
     for (const ring of polygon)

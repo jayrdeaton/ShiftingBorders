@@ -16,7 +16,7 @@ import type { RootState } from './redux/store'
 import type { Found, Place } from './search'
 import { SearchPanel } from './SearchPanel'
 import { SettingsDialog } from './SettingsDialog'
-import { boxOf, holdersOf, readyTaps } from './tapped'
+import { extentOf, holdersOf, readyTaps } from './tapped'
 import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders, loadStates } from './territories'
 import { Timeline } from './Timeline'
 import type { Fit } from './useCamera'
@@ -117,7 +117,17 @@ function Home() {
   const stateHistory = useMemo(() => (stateFile ? historyOf(stateFile, stateHolders, asked?.states) : []), [stateFile, stateHolders, asked])
   const inState = stateFile !== null && state !== undefined && (wantsState || country === undefined)
   const shownStates = useMemo(() => (inState ? stateFile.territories.flatMap((one, i) => (isOn(one, year) ? [i] : [])) : []), [inState, stateFile, year])
-  const outline = useOutline(inState ? stateFile : file, inState ? state : country, inState ? shownStates : shown)
+  const outline = useOutline(inState ? stateFile : file, inState ? state : country, inState ? shownStates : shown, asked)
+  const spotAsked = asked?.spot
+  // Asked for only when it's needed, as it takes too long to be done with each tap or year.
+  const extent = useCallback(() => {
+    if (!spotAsked) return null
+    if (inState) return extentOf(stateFile, state, spotAsked)
+    return file && country !== undefined ? extentOf(file, country, spotAsked) : null
+  }, [spotAsked, inState, stateFile, state, file, country])
+  // Goes up each time a place is picked with a part of it out of sight, which the fit button pulses for.
+  const [hidden, setHidden] = useState(0)
+  const noteHidden = useCallback(() => setHidden((count) => count + 1), [])
   const pickedName = inState ? stateFile.territories[state].n : picked?.n
 
   // How far the drawer is from open, which the facts fade by.
@@ -137,10 +147,46 @@ function Home() {
     })
     return () => back.remove()
   }, [open, close])
-  const ask = useCallback(
+  // A tap picks out its place at once, and the drawer and the map only follow once it's not the first of a double tap, which puts
+  // back what was asked before.
+  const touched = useRef<{ look: Asked | null; before: { asked: Asked | null; near: boolean; wantsState: boolean } } | null>(null)
+  // What was asked before, while a tap waits.
+  const [waiting, setWaiting] = useState<{ asked: Asked | null } | null>(null)
+  const touch = useCallback(
     (spot: LonLat | null, isNear: boolean) => {
       if (!file) return
-      if (!spot) return close()
+      const holders = spot ? holdersOf(file, spot) : []
+      const look = spot && holders.length > 0 ? { spot, holders } : null
+      touched.current = { look, before: { asked, near, wantsState } }
+      if (!look) return
+      setWaiting({ asked })
+      setAsked(look)
+      setNear(isNear)
+      setWantsState(isNear)
+    },
+    [file, asked, near, wantsState]
+  )
+  const settle = useCallback(() => {
+    const last = touched.current
+    touched.current = null
+    setWaiting(null)
+    if (!last) return
+    // The open sea.
+    if (!last.look) return close()
+    setOpen(true)
+  }, [close])
+  const untouch = useCallback(() => {
+    const last = touched.current
+    touched.current = null
+    setWaiting(null)
+    if (!last?.look) return
+    setAsked(last.before.asked)
+    setNear(last.before.near)
+    setWantsState(last.before.wantsState)
+  }, [])
+  const ask = useCallback(
+    (spot: LonLat, isNear: boolean) => {
+      if (!file) return
       const holders = holdersOf(file, spot)
       // The open sea.
       if (holders.length === 0) return close()
@@ -165,8 +211,8 @@ function Home() {
   }
   // The place picked out, or with none the whole world.
   const fitMap = () => {
-    const box = !asked ? null : inState ? boxOf(stateFile, state, asked.spot) : file && country !== undefined ? boxOf(file, country, asked.spot) : null
-    setFit({ box })
+    const to = extent()
+    setFit({ box: to?.box ?? null, whole: to?.whole ?? null })
   }
   const closeSearch = useCallback(() => setSearching(false), [])
   const find = useCallback(
@@ -196,6 +242,8 @@ function Home() {
     setPlaying(!playing)
   }
 
+  // What the map keeps in sight.
+  const settled = waiting ? waiting.asked : asked
   const foot = Math.max(MIN_FOOT, insets.bottom)
   const peek = timelineHeight + foot
   const detailsHeight = Math.round(Math.min(MAX_DETAILS, height * DETAILS_SHARE))
@@ -203,7 +251,7 @@ function Home() {
 
   return (
     <View style={styles.page}>
-      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} outline={outline} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} spotKm={asked?.km} spotIsState={asked?.states !== undefined} fit={fit} onTap={ask} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
+      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} outline={outline} selectedState={inState ? state : undefined} spot={settled?.spot ?? null} spotKm={settled?.km} spotIsState={settled?.states !== undefined} fit={fit} extent={extent} onHidden={noteHidden} onTouch={touch} onTap={settle} onUntouch={untouch} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
       {!file && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
       {file && <MapButton icon='magnify' onPress={openSearch} accessibilityLabel='Search' style={[styles.search, { top: insets.top + 4 }]} />}
       <MapButton icon='cog' onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' style={[styles.settings, { top: insets.top + 4 }]} />
@@ -237,7 +285,7 @@ function Home() {
       {/* Over the drawer, whose handle takes the presses all along its top edge. */}
       {file && timelineHeight > 0 && !searching && (
         <Animated.View style={[styles.fit, { bottom: timelineHeight + detailsHeight + foot + 8 }, riding]} pointerEvents='box-none'>
-          <MapButton icon='fit-to-screen-outline' onPress={fitMap} accessibilityLabel='Zoom to fit' />
+          <MapButton icon='fit-to-screen-outline' onPress={fitMap} pulse={hidden} accessibilityLabel='Zoom to fit' />
         </Animated.View>
       )}
       {searching && file && <SearchPanel file={file} stateFile={stateFile} year={year} top={insets.top + 8} height={height} onFind={find} onClose={closeSearch} />}

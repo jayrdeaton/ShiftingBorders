@@ -31,6 +31,11 @@
 - OpenHistoricalMap often dates an outline by the year alone, so one ending in 1537 and the next starting in it were both drawn all
   that year, and the color went dark. `handOver` in `scripts/tiles.mjs` ends the first as the next starts, and leaves out an outline
   mapped twice.
+- Some land is mapped as a place of its own and as part of a larger one: the Aden Protectorate was in the British Raj too, and lit up
+  with it in another color. `scripts/overlaps.mjs` gives it to the smaller and cuts it out of the larger, which so has more outlines,
+  each with its own size. The drawer dates a border's change only if it's in 2% of the place or more. It took the land two places held
+  at once from up to 6% to under 0.5% (2026-12-27).
+- A place keeps the color it has in `data/borders.json` when that's built again, and only a new name is given one.
 - Adding OpenHistoricalMap's other levels or finer tiles, or all of Cliopatria, to the countries was measured to add a point at most.
 - The Bantu peoples and the Khoisan are on historical-basemaps' map of 1500 but not its later ones, so Africa has more on it in
   1500 than in 1600.
@@ -56,7 +61,8 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
 - The states are drawn from `STATES_ZOOM` (`src/useCamera.ts`) in, and only the tiles of zoom 3 have them. A tap with them showing
   opens the state, with a link to its country. `public/states.json` is read the first time the map gets that near.
 - The map stops at `NEAREST_ZOOM` (`src/useCamera.ts`), as past it the screen can be all one color. The fit button fits a place's
-  largest part and those about it (`boxOf` in `src/tapped.ts`), so not Alaska or Hawaii with the rest of the United States.
+  largest part and those about it (`extentOf` in `src/tapped.ts`), so not Alaska with the rest of the United States, and a second press every part but the specks.
+  It pulses if any of those is out of view once the map has settled on a place just picked.
 - The search (`src/search.ts`) knows the names in the data, and the short, native, former and later ones in `src/otherNames.ts`, so
   "USSR" finds the Soviet Union and "Persia" finds Iran too. Those name places as the data does, so check them after its names change.
   Nazi Germany and the Weimar Republic aren't there: the data has one German Reich, from 1871 to 1944. Outlines of one
