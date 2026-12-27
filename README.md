@@ -17,6 +17,8 @@ and disappear. One React Native codebase, for iPhone, iPad, Android and the web.
   since 1500.
 - **Zoom in** and states and provinces appear inside the countries that have them: 5,142 more dated outlines. Tap one for its own
   facts, with its country a tap away.
+- **Search** for any country, people, state or province by name, whatever year it's from, or by a common short or other one, such
+  as USSR or Siam. The globe turns to it, and the timeline moves to the closest year it was on the map.
 - **The map ages.** It's an old one on brown paper in 1500, and its colors brighten as the years go by.
 - **Play, or step a year at a time** either way. Bars over the slider show the years when the most borders changed.
 - **Settings** for playback speed, a globe or a flat map, vivid or muted, place names, light or dark, and square kilometers or miles.
@@ -64,8 +66,9 @@ The share of the world's land with a border on it:
 | and Cliopatria          | 35%  | 51%  | 68%  | 76%  | 82%  | 96%  | 99%  |
 | and historical-basemaps | 82%  | 79%  | 80%  | 84%  | 86%  | 97%  | 100% |
 
-The facts are [Wikidata](https://www.wikidata.org)'s, found for 5,860 of the outlines, with a short history from
-Wikipedia for nearly all of those. Sizes are measured from the outlines, on land.
+The facts are [Wikidata](https://www.wikidata.org)'s, found for 5,858 of the outlines, with a short history from
+Wikipedia for nearly all of those. The flags are [Wikimedia Commons](https://commons.wikimedia.org)', only those in the public domain,
+CC0 or otherwise free for any use, shown in the years Wikidata gives them. Sizes are measured from the outlines, on land.
 
 Where it falls short:
 
@@ -74,7 +77,8 @@ Where it falls short:
   state.
 - Some countries have their states in every year, some in a few and many not at all, as far as OpenHistoricalMap has them.
 - Outlines are good to about 5 km, so they look rough zoomed in.
-- Wikidata knows some states far better than others, and few of its facts are dated.
+- Wikidata knows some states far better than others, and few of its facts are dated. A flag with no date is shown
+  from when it was adopted if that's known, and else only from 1950, or in the last hundred years of a state that has ended.
 - Old borders were often vague or disputed. Each of these is one source's reading.
 
 `npm run data:build` makes all of it again from the sources. The first time takes several minutes, mostly waiting for Wikidata.

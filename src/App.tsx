@@ -13,6 +13,8 @@ import { MapButton } from './MapButton'
 import { Providers } from './Providers'
 import type { PlaySpeed } from './redux/settingsSlice'
 import type { RootState } from './redux/store'
+import type { Found, Place } from './search'
+import { SearchPanel } from './SearchPanel'
 import { SettingsDialog } from './SettingsDialog'
 import { holdersOf, readyTaps } from './tapped'
 import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders, loadStates } from './territories'
@@ -32,6 +34,10 @@ const DETAILS_SHARE = 0.4
 
 // '?year=1700' opens on a year.
 const query = new URLSearchParams(Platform.OS === 'web' ? window.location.search : '')
+type Asked = { spot: LonLat; holders: number[]; countries?: ReadonlySet<number>; states?: ReadonlySet<number>; km?: number }
+// The holders of a spot with the outlines of the place sought there, as the spot can be just outside a small one's. In the file's
+// order, from the largest to the smallest.
+const withSought = (holders: readonly number[], sought: ReadonlySet<number> = new Set()) => [...new Set([...holders, ...sought])].sort((a, b) => a - b)
 const clampYear = (year: number) => Math.min(LAST_YEAR, Math.max(FIRST_YEAR, year))
 
 export function App() {
@@ -57,10 +63,12 @@ function Home() {
   }, [])
   const [open, setOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [searching, setSearching] = useState(false)
   // The timeline's height, measured before the map is made, so the globe is framed above it.
   const [timelineHeight, setTimelineHeight] = useState(0)
-  // The spot tapped and all who ever held it, so the drawer follows whoever does as the years go by.
-  const [asked, setAsked] = useState<{ spot: LonLat; holders: number[] } | null>(null)
+  // The spot tapped and all who ever held it, so the drawer follows whoever does as the years go by. For a place opened from the
+  // search, its own outlines too, which come before another's there, and its size, which the map is brought to show.
+  const [asked, setAsked] = useState<Asked | null>(null)
   // The states, read once the map first gets near enough to show them.
   const [stateFile, setStateFile] = useState<BorderFile | null>(null)
   const nearing = useRef(false)
@@ -94,14 +102,14 @@ function Home() {
 
   const shown = useMemo(() => file?.territories.flatMap((one, i) => (isOn(one, year) ? [i] : [])) ?? [], [file, year])
   const changes = useMemo(() => (file ? changesByYear(file.territories) : []), [file])
-  const history = useMemo(() => (file && asked ? historyOf(file, asked.holders) : []), [file, asked])
-  const country = file && asked ? holderIn(file.territories, asked.holders, year) : undefined
-  const stateHolders = useMemo(() => (stateFile && asked && near ? holdersOf(stateFile, asked.spot) : []), [stateFile, asked, near])
+  const history = useMemo(() => (file && asked ? historyOf(file, asked.holders, asked.countries) : []), [file, asked])
+  const country = file && asked ? holderIn(file.territories, asked.holders, year, asked.countries) : undefined
+  const stateHolders = useMemo(() => (stateFile && asked && near ? withSought(holdersOf(stateFile, asked.spot), asked.states) : []), [stateFile, asked, near])
   const picked = file && country !== undefined ? file.territories[country] : undefined
-  const smallest = stateFile ? holderIn(stateFile.territories, stateHolders, year) : undefined
+  const smallest = stateFile ? holderIn(stateFile.territories, stateHolders, year, asked?.states) : undefined
   // One with the country's own name is that country, under another date or outline.
   const state = smallest !== undefined && stateFile?.territories[smallest].n === picked?.n ? undefined : smallest
-  const stateHistory = useMemo(() => (stateFile ? historyOf(stateFile, stateHolders) : []), [stateFile, stateHolders])
+  const stateHistory = useMemo(() => (stateFile ? historyOf(stateFile, stateHolders, asked?.states) : []), [stateFile, stateHolders, asked])
   const inState = stateFile !== null && state !== undefined && (wantsState || country === undefined)
   const pickedName = inState ? stateFile.territories[state].n : picked?.n
 
@@ -139,6 +147,30 @@ function Home() {
     // Without them the countries still work, and the next time the map gets near they're asked for again.
     loadStates().then(setStateFile, () => (nearing.current = false))
   }, [])
+  const openSearch = () => {
+    setPlaying(false)
+    readStates()
+    setSearching(true)
+  }
+  const closeSearch = useCallback(() => setSearching(false), [])
+  const find = useCallback(
+    ({ isState, members }: Place, found: Found) => {
+      const from = isState ? stateFile : file
+      if (!file || !from) return
+      const { at, km = 0 } = from.territories[found.index]
+      const sought = new Set(members)
+      // A new spot each time, so that finding the same place again brings the map back to it.
+      const spot: LonLat = [at[0], at[1]]
+      const holders = holdersOf(file, spot)
+      setAsked(isState ? { spot, holders, states: sought, km } : { spot, holders: withSought(holders, sought), countries: sought, km })
+      setNear(isState)
+      setWantsState(isState)
+      setYear(found.year)
+      setOpen(true)
+      setSearching(false)
+    },
+    [file, stateFile]
+  )
   const choose = (next: number) => {
     setPlaying(false)
     setYear(clampYear(next))
@@ -155,8 +187,9 @@ function Home() {
 
   return (
     <View style={styles.page}>
-      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} onTap={ask} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
+      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} spotKm={asked?.km} spotIsState={asked?.states !== undefined} onTap={ask} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
       {!file && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
+      {file && <MapButton icon='magnify' onPress={openSearch} accessibilityLabel='Search' style={[styles.search, { top: insets.top + 4 }]} />}
       <MapButton icon='cog' onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' style={[styles.settings, { top: insets.top + 4 }]} />
       <Drawer side='bottom' open={open} onOpen={() => setOpen(true)} onClose={close} peek={Math.max(peek, 1)} pressToToggle='handle' contentDrag='peek' contentSize height={360} backdropOpacity={0} blockingBackdrop={false} translateOffset={offset}>
         <View style={styles.sheet}>
@@ -185,6 +218,7 @@ function Home() {
           <View style={{ height: foot }} />
         </View>
       </Drawer>
+      {searching && file && <SearchPanel file={file} stateFile={stateFile} year={year} top={insets.top + 8} height={height} onFind={find} onClose={closeSearch} />}
       <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} />
     </View>
   )
@@ -193,6 +227,7 @@ function Home() {
 const styles = StyleSheet.create({
   message: { color: '#ffffff', fontSize: 16, left: 0, position: 'absolute', right: 0, textAlign: 'center', top: '40%' },
   page: { backgroundColor: '#000000', flex: 1, overflow: 'hidden' },
+  search: { position: 'absolute', right: 52 },
   settings: { position: 'absolute', right: 8 },
   sheet: { alignSelf: 'center', maxWidth: 720, paddingHorizontal: 16, width: '100%' },
   timeline: { paddingBottom: 4, paddingTop: 8 }

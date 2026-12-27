@@ -7,6 +7,7 @@ import Animated, { type SharedValue, useAnimatedReaction, useAnimatedStyle } fro
 import { scheduleOnRN } from 'react-native-worklets'
 
 import { type AreaUnit, detailsOf, formatArea, formatDates, type Holder } from './facts'
+import { Flag } from './Flag'
 import { type BorderFile, LAST_YEAR } from './territories'
 
 const LARGEST = 8
@@ -147,9 +148,12 @@ function ContentsNow({ file, year, shown, selected, isState, other, onOther, ask
       {asked && (
         <View style={[styles.head, { borderBottomColor: colors.outlineVariant }]}>
           <View>
-            <Text variant='titleLarge' numberOfLines={2}>
-              {territory?.n ?? `Nothing mapped here in ${year}`}
-            </Text>
+            <View style={styles.name}>
+              {territory && details?.flag !== undefined && <Flag index={details.flag} name={territory.n} />}
+              <Text variant='titleLarge' numberOfLines={2} style={styles.shrink}>
+                {territory?.n ?? `Nothing mapped here in ${year}`}
+              </Text>
+            </View>
             {details?.about && (
               <Text variant='bodyMedium' numberOfLines={2} style={quiet}>
                 {details.about[0].toUpperCase() + details.about.slice(1)}
@@ -228,9 +232,11 @@ const styles = StyleSheet.create({
   iconRow: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   label: { width: 92 },
   link: { textDecorationLine: 'underline' },
+  name: { alignItems: 'center', flexDirection: 'row', gap: 10 },
   press: { borderRadius: 8, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
   pressRow: { flexDirection: 'row', gap: 12 },
   rows: { gap: 6 },
+  shrink: { flexShrink: 1 },
   tab: { borderRadius: 12, flex: 1 },
   tabIcon: { alignItems: 'center', borderRadius: 13, height: 26, justifyContent: 'center', width: 52 },
   tabInside: { alignItems: 'center', gap: 2, paddingVertical: 4 },

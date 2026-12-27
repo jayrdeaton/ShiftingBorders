@@ -15,6 +15,17 @@ const TILES = 'borders'
 const UNDER = 'water'
 // The ground's ice at the South Pole (@tastic/map's poleIce.ts), whose last strip is over the water.
 const POLE_ICE = 'pole-ice'
+// The map's own tiles, whose sea the coasts are drawn along: the outlines are only good to about 5 km and would wander off them.
+const BASE = 'openmaptiles'
+// The ground's sea well clear of any coast (@tastic/map's openSea.ts), which hides where the map's sea stops short of the North Pole.
+const OPEN_SEA = 'open-sea'
+// Every coast, softer than a border between countries, so that the land's color doesn't look flooded where it stops (Jay,
+// 2026-12-26). Fainter far out, where small islands are all coast. No lakes or rivers.
+const COAST: MapSource = {
+  id: 'coast',
+  styleSource: BASE,
+  layers: [{ id: 'coast', type: 'line', 'source-layer': 'water', beforeId: OPEN_SEA, filter: ['==', ['get', 'class'], 'ocean'], layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 3, 0.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 3, 0.55] } }]
+}
 // The states come in over this much of the zoom.
 const STATES_FADE = 0.4
 // How much white lies over the country or state picked out.
@@ -39,6 +50,9 @@ type Props = {
   selectedState: number | undefined
   // The spot asked about, kept in sight as the drawer rises.
   spot: LonLat | null
+  // For a place found by its name, its land in km2, which the map comes to show.
+  spotKm: number | undefined
+  spotIsState: boolean
   onTap: (at: LonLat, near: boolean) => void
   onNear: () => void
   onMove: () => void
@@ -50,7 +64,7 @@ type Props = {
 
 // The map holds the borders of every year at once, as tiles, and shows a year's by a filter, so nothing is sent to it as the
 // years go by.
-export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, spot, onTap, onNear, onMove, width, height, covered }: Props) {
+export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, spot, spotKm, spotIsState, onTap, onNear, onMove, width, height, covered }: Props) {
   const ground = GROUNDS[groundName]
   const fetched = useMapStyle(false, ground.land)
   const seaFloor = useSeaFloor()
@@ -71,7 +85,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     return () => clearTimeout(timer)
   }, [mounted, everDrawn, dark])
   const night = useAnimatedStyle(() => ({ opacity: dark.value }))
-  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, onTap, onNear, onMove })
+  const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, spotKm, spotIsState, onTap, onNear, onMove })
 
   const terrain = useMemo(() => (style ? terrainSources(style, ground, drawn === style) : []), [style, drawn, ground])
   // maplibre-gl 6.23 can keep an old tile of names for good when the year changes while it's still fetching their lettering,
@@ -121,6 +135,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
       },
       // The land's paper again over the ice's last strip, or the pole has a pale disc on it.
       { id: 'pole-paper', styleSource: POLE_ICE, layers: [{ id: 'pole-paper', type: 'fill', filter: ['==', ['get', 'over'], true], paint: paint.landPaper }] },
+      COAST,
       { id: 'sea-paper', styleSource: TILES, layers: [{ id: 'sea-paper', type: 'fill', 'source-layer': 'paper', paint: paint.seaPaper }] },
       // Over the paper, which would dull it.
       {

@@ -1,6 +1,6 @@
 import type { LonLat } from '@tastic/map/geo'
 
-import { loadFile } from './loadFile'
+import { loadFile, loadFlagFile } from './loadFile'
 
 export const FIRST_YEAR = 1500
 export const LAST_YEAR = 2026
@@ -12,14 +12,22 @@ export const LAST_YEAR = 2026
 export type Territory = { n: string; s: number; e: number; from: string; to?: string; at: LonLat; km?: number; f?: number; x?: 1 | 2 }
 // [name, from, to], in years, null where Wikidata has none.
 export type Dated = [string, number | null, number | null]
+// The same for a flag, by its place in the list of them (scripts/build-flags.mjs).
+export type DatedFlag = [number, number | null, number | null]
+// How many times as wide as it's high, and the picture, a WebP in base64.
+export type Flag = [number, string]
 // What Wikidata says of a state or a people (scripts/build-facts.mjs).
-export type Facts = { about?: string; article?: string; history?: string; began?: number; ended?: number; capital?: Dated[]; ruler?: Dated[]; government?: Dated[]; language?: string[]; money?: Dated[]; faith?: string[]; people?: [number, number][]; before?: string[]; after?: string[] }
+export type Facts = { about?: string; article?: string; history?: string; began?: number; ended?: number; capital?: Dated[]; ruler?: Dated[]; government?: Dated[]; language?: string[]; money?: Dated[]; faith?: string[]; people?: [number, number][]; before?: string[]; after?: string[]; flags?: DatedFlag[] }
 // The app's own file (scripts/pack.mjs). The outlines are the map's: here they're only packed, for a tap (tapped.ts).
 export type BorderFile = { territories: Territory[]; facts: Facts[]; lines: string; rings: string; count: number; transform: { scale: [number, number]; translate: [number, number] } }
 
 export const loadBorders = (): Promise<BorderFile> => loadFile('territories')
 // The states and provinces inside the countries, in the same form.
 export const loadStates = (): Promise<BorderFile> => loadFile('states')
+
+// Read once, when a flag is first to be shown. Without them the drawer has none.
+let flags: Promise<Flag[]> | undefined
+export const loadFlags = () => (flags ??= loadFlagFile().catch(() => ((flags = undefined), [])))
 
 // A year is shown as it was at its middle, so a change shows in the year after it at the latest.
 export const momentOf = (year: number) => year + 0.5

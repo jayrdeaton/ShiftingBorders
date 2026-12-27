@@ -92,6 +92,25 @@ const stateLabel = labelsOf(states)
 const stateShapes = { type: 'FeatureCollection', features: feature(statesTopo, statesTopo.objects.borders).features.flatMap(({ geometry, properties: { s, e } }, i) => (geometry ? [{ type: 'Feature', properties: { i, s, e }, geometry }] : [])) }
 // The whole world, which src/BorderMap.tsx lays over an old map as paper. To the poles, or the globe has a hole at each.
 const world = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]]] } }] } // prettier-ignore
+// An outline over the 180th meridian is cut in two there, and the cut would be drawn as a border through Russia's far east and
+// Fiji. So where it runs along the edge of the world it's moved out past the tile, where nothing is drawn. Within this many
+// degrees, as some sources stop a little short.
+const SEAM = 0.1
+function hideSeam(ring, z, x) {
+  const near = (SEAM / 360) * EXTENT * 2 ** z
+  const outside = ([at]) => (x === 0 && Math.abs(at) <= near ? -BUFFER : x === 2 ** z - 1 && Math.abs(at - EXTENT) <= near ? EXTENT + BUFFER : null)
+  const moved = []
+  ring.forEach((point, i) => {
+    const out = outside(point)
+    const along = (other) => out !== null && other !== undefined && other[1] !== point[1] && outside(other) === out
+    const [before, after] = [along(ring[i - 1]), along(ring[i + 1])]
+    // The run's own ends stay, and what's between them goes.
+    if (before) moved.push([out, point[1]])
+    if (!before || !after) moved.push(point)
+    if (after && !before) moved.push([out, point[1]])
+  })
+  return moved
+}
 const cutter = (data, z) => new GeoJSONVT(data, { maxZoom: z, indexMaxZoom: 0, tolerance: 0, extent: EXTENT, buffer: BUFFER })
 const tiles = WEIGHTS.flatMap((weight, z) => {
   const { features } = feature(simplify(weighed, weight), topo.objects.borders)
@@ -101,6 +120,7 @@ const tiles = WEIGHTS.flatMap((weight, z) => {
     const layers = Object.fromEntries(
       Object.entries(cutters).flatMap(([name, one]) => {
         const tile = one.getTile(z, x, y)
+        if (tile && (name === 'outlines' || name === 'states')) tile.features = tile.features.map((one) => ({ ...one, geometry: one.geometry.map((ring) => hideSeam(ring, z, x)) }))
         return tile?.features.length ? [[name, tile]] : []
       })
     )
@@ -126,6 +146,7 @@ console.log(`borders.db ${(file.length / 1e6).toFixed(1)} MB, ${tiles.length} ti
 // each territory's borders by number, as how many and each one's step from the last. All varints, a step zigzagged. Which way
 // round a border runs doesn't matter to whether a spot is inside.
 const zigzag = (value) => (value < 0 ? -value * 2 - 1 : value * 2)
+const { flags, images } = read('flags.json')
 async function writeFile(name, topo, territories, { items, facts }) {
   const lines = []
   for (const arc of topo.arcs) {
@@ -146,7 +167,7 @@ async function writeFile(name, topo, territories, { items, facts }) {
   const text = plain(
     JSON.stringify({
       territories: territories.map(({ o, q, a, c, ...rest }, i) => ({ ...rest, ...(areas[i] ? { km: areas[i] } : {}), ...(items[i] ? { f: list.indexOf(items[i]) } : {}) })),
-      facts: list.map((id) => facts[id]),
+      facts: list.map((id) => ({ ...facts[id], ...(flags[id] ? { flags: flags[id] } : {}) })),
       lines: Buffer.from(lines).toString('base64'),
       rings: Buffer.from(rings).toString('base64'),
       count: topo.arcs.length,
@@ -158,3 +179,14 @@ async function writeFile(name, topo, territories, { items, facts }) {
 }
 await writeFile('territories.json', topo, territories, read('facts.json'))
 await writeFile('states.json', statesTopo, states, read('state-facts.json'))
+
+// How many times as wide as it's high a WebP is: https://developers.google.com/speed/webp/docs/riff_container
+function ratioOf(webp) {
+  const kind = webp.toString('latin1', 12, 16)
+  if (kind === 'VP8X') return (webp.readUIntLE(24, 3) + 1) / (webp.readUIntLE(27, 3) + 1)
+  if (kind === 'VP8L') return ((webp.readUInt32LE(21) & 0x3fff) + 1) / (((webp.readUInt32LE(21) >> 14) & 0x3fff) + 1)
+  return (webp.readUInt16LE(26) & 0x3fff) / (webp.readUInt16LE(28) & 0x3fff)
+}
+const pictures = JSON.stringify(images.map((image) => [Number(ratioOf(Buffer.from(image, 'base64')).toFixed(3)), image]))
+writeFileSync(join(ROOT, 'public/flags.json'), pictures)
+console.log(`flags.json ${(pictures.length / 1e6).toFixed(1)} MB, ${images.length} flags`)

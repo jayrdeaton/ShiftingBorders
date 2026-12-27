@@ -3,7 +3,8 @@
 // English Wikipedia article (or the one articles.mjs gives it), kept only if that's about a state or a people. The short history
 // is from the item's English Wikipedia article (CC BY-SA 4.0). Answers are kept in .facts; delete it to ask again.
 // With 'states' it builds data/state-facts.json for data/states.json, matched by OpenHistoricalMap's own link alone: too many
-// states share a name with another or with a city.
+// states share a name with another or with a city. One it doesn't link has the facts of the outline it carries on from, or that carries
+// on from it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -127,7 +128,7 @@ const labels = await keptEach('labels', linked, async (ids) => {
 
 const STATE = /state|country|empire|kingdom|republic|khanate|sultanate|emirate|caliphate|dynasty|duchy|principality|colony|protectorate|territory|confederation|chiefdom|tribe|people|ethnic|polity|monarchy|dominion|shogunate|viceroyalty|civilization|indigenous|nation|mandate|imamate|city-state|union|culture|voivod|hordes?|region|province|captaincy|dependency/i
 // What an outline's own source can link to that isn't the state itself.
-const OTHER = /battle|siege|invasion|war$|disambiguation|language|dialect|aspect of history|Wikimedia|family name|album|film|treaty/i
+const OTHER = /battle|siege|invasion|war$|disambiguation|language|dialect|aspect of history|Wikimedia|family name|album|film|treaty|^human$/i
 const best = (claims = []) => claims.filter((claim) => claim.rank !== 'deprecated' && valueOf(claim))
 // A list of [name, from, to], the years left out where Wikidata has none.
 const dated = (claims) =>
@@ -200,6 +201,28 @@ for (const [i, part] of chunks(missing, 20).entries()) {
   console.log(`${Math.min((i + 1) * 20, missing.length)} of ${missing.length} articles`)
 }
 for (const fact of Object.values(facts)) if (fact.article) fact.history = shortHistory(introductions[fact.article] ?? '')
+
+// OpenHistoricalMap leaves some of a state's outlines without the link its others have, as it does Texas since 2000. Those of the name
+// in the place right before and after are the state too, as long as the facts are of its time. A gap between them isn't enough: an Inca
+// province isn't the department of Peru that has its name now.
+const DAYS = 0.01
+const NEAR_KM = 500
+const kmBetween = (a, b) => Math.hypot((((a[0] - b[0] + 540) % 360) - 180) * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), a[1] - b[1]) * 111.2
+const carriesOn = (one, other) => one.n === other.n && Math.min(Math.abs(one.s - other.e), Math.abs(other.s - one.e)) <= DAYS && kmBetween(one.at, other.at) <= NEAR_KM
+const isOfTime = ({ s, e }, { began = -Infinity, ended = Infinity }) => e >= began && s < ended + 1
+const lent = []
+for (let isMore = OF_STATES; isMore;) {
+  isMore = false
+  for (const [i, one] of territories.entries()) {
+    if (facts[items[i]]) continue
+    const from = territories.findIndex((other, j) => facts[items[j]] && carriesOn(one, other) && isOfTime(one, facts[items[j]]))
+    if (from < 0) continue
+    items[i] = items[from]
+    lent.push(`${one.n} ${one.from} to ${one.to ?? 'today'}: ${facts[items[i]].article ?? items[i]}`)
+    isMore = true
+  }
+}
+if (lent.length) console.log(`${lent.length} outlines have the facts of the one before or after:\n  ${lent.join('\n  ')}`)
 
 writeFileSync(join(ROOT, OF_STATES ? 'data/state-facts.json' : 'data/facts.json'), JSON.stringify({ items: items.map((id) => (facts[id] ? id : 0)), facts }))
 const has = (key) => Object.values(facts).filter((one) => one[key]).length

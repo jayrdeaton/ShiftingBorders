@@ -1,7 +1,9 @@
-import type { BorderFile } from './territories'
+import type { BorderFile, Flag } from './territories'
 
-export async function loadFile(name: 'territories' | 'states'): Promise<BorderFile> {
+async function load<T>(name: string): Promise<T> {
   const response = await fetch(`/${name}.json`)
-  if (!response.ok) throw new Error(`The borders didn't load (${response.status})`)
-  return (await response.json()) as BorderFile
+  if (!response.ok) throw new Error(`${name}.json didn't load (${response.status})`)
+  return (await response.json()) as T
 }
+export const loadFile = (name: 'territories' | 'states') => load<BorderFile>(name)
+export const loadFlagFile = () => load<Flag[]>('flags')

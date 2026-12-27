@@ -5,9 +5,9 @@
 ## Data
 
 - `npm run data:build` runs `build-borders.mjs` (the countries, `data/borders.json`), `build-states.mjs` (the states and provinces in
-  them, `data/states.json`), `build-facts.mjs` for each (`data/facts.json`, `data/state-facts.json`) and `pack.mjs`, which makes the
-  app's three files from them, `assets/borders.db`, `public/territories.json` and `public/states.json`. `npm run data:pack`
-  runs the last alone.
+  them, `data/states.json`), `build-facts.mjs` for each (`data/facts.json`, `data/state-facts.json`), `build-flags.mjs`
+  (`data/flags.json`, needs `cwebp`) and `pack.mjs`, which makes the app's four files from them, `assets/borders.db`,
+  `public/territories.json`, `public/states.json` and `public/flags.json`. `npm run data:pack` runs the last alone.
 - Downloads are kept in `.tiles`, `.cliopatria`, `.basemaps`, `.facts` and `.land`. `node scripts/build-borders.mjs --no-gpl` builds
   without historical-basemaps, the GPL-3.0 source; its credit in `SettingsDialog.tsx` would go as well.
 - An outline finds its Wikidata item by OpenHistoricalMap's own tag, Cliopatria's id, or the English Wikipedia article of its name.
@@ -20,8 +20,9 @@
 - `node scripts/coverage.mjs` measures the share of land with a border. It reads the countries' outlines from How Big?, a project
   next to this folder, or from a GeoJSON file given to it.
 - The states are OpenHistoricalMap's levels 3 and 4, without the church's provinces, claims and disputes, or one that's a whole
-  country again. They get facts only by OpenHistoricalMap's own Wikidata tag, never by name: there's a San José in Costa Rica and
-  one in Uruguay.
+  country again. They get facts only by OpenHistoricalMap's own Wikidata tag, never by name alone: there's a San José in Costa Rica and
+  one in Uruguay. An outline without the tag, as Texas' are since 2000, has the facts of the one of its name in that place that ends as it
+  starts, or starts as it ends. One with years between them doesn't: an Inca province isn't the department of Peru with its name now.
 - OpenHistoricalMap often dates an outline by the year alone, so one ending in 1537 and the next starting in it were both drawn all
   that year, and the color went dark. `handOver` in `scripts/tiles.mjs` ends the first as the next starts, and leaves out an outline
   mapped twice.
@@ -43,6 +44,13 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
   it's gone by.
 - The states are drawn from `STATES_ZOOM` (`src/useCamera.ts`) in, and only the tiles of zoom 3 have them. A tap with them showing
   opens the state, with a link to its country. `public/states.json` is read the first time the map gets that near.
+- The search (`src/search.ts`) knows the names in the data, and the short, native, former and later ones in `src/otherNames.ts`, so
+  "USSR" finds the Soviet Union and "Persia" finds Iran too. Those name places as the data does, so check them after its names change.
+  Nazi Germany and the Weimar Republic aren't there: the data has one German Reich, from 1871 to 1944. Outlines of one
+  name are one place if they share their facts, or are near each other and never on the map at once (two Punjabs, two San Josés).
+  A place opened from it is picked out over any other at that spot, as about 2% of the countries' outlines and 5% of the states' have a smaller
+  one on top of their name's point, or the point just outside them (2026-12-26). Opening all 5,098 places from 1500, 1914 and 2026 each picked
+  out the right one.
 - Every layer over the map is in the tiles, the old paper too: MapLibre Native puts the app's own GeoJSON layers over all of them,
   the names with them.
 - A new year has MapLibre make the shapes of every tile in sight again, which costs about ten times what looking through all the
@@ -51,6 +59,10 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
   made again each year.
 - `@tastic/map` covers the South Pole with ice, the last strip of it over the water, where the land's old paper doesn't reach. So
   `pole-paper` lays that paper on the strip too, or the pole has a white disc on it in the early years.
+- Outlines over the 180th meridian are cut in two there, and `hideSeam` in `scripts/pack.mjs` moves the cut out of sight, or it
+  was drawn as a border through Russia's far east and Fiji (119 outlines, 2026-12-26).
+- The coast line (`COAST` in `src/BorderMap.tsx`) is under @tastic/map's open sea, which hides a ring round the North Pole where the
+  map's sea stops. It costs Play nothing (54.8 frames a second with it, 55.4 without, on the web slowed 6 times, 2026-12-26).
 - The hidden `lettering` layer works round a maplibre-gl bug that left an old year's names up.
 
 ## The MapLibre patch

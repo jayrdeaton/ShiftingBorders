@@ -1,4 +1,4 @@
-import { type BorderFile, type Dated, firstYearOf, isOn, lastYearOf, type Territory } from './territories'
+import { type BorderFile, type Dated, type DatedFlag, firstYearOf, isOn, lastYearOf, type Territory } from './territories'
 
 export type AreaUnit = 'km' | 'mi'
 export type Fact = { icon: string; label: string; value: string }
@@ -36,7 +36,10 @@ function inYear(list: readonly Dated[] = [], year: number, most = 1): string[] {
   return [...new Set(found.map(([name]) => name))]
 }
 
-export type Details = { about?: string; article?: string; history?: string; rows: Fact[] }
+// The one flown in a year: of those whose dates take it in, the newest.
+export const flagOf = (flags: readonly DatedFlag[] = [], year: number) => flags.filter(([, from, to]) => (from ?? -Infinity) <= year && (to ?? Infinity) >= year).sort((a, b) => (b[1] ?? -Infinity) - (a[1] ?? -Infinity))[0]?.[0]
+
+export type Details = { flag?: number; about?: string; article?: string; history?: string; rows: Fact[] }
 
 // What the drawer says of a territory in a year. `shown` is everything on the map then, for where it comes in size, or null for a
 // state, as only some countries have theirs.
@@ -65,15 +68,15 @@ export function detailsOf({ territories, facts }: BorderFile, index: number, yea
   add('calendar-end', 'Ended', found.ended === undefined ? undefined : formatYear(found.ended))
   add('arrow-left', 'Came before', found.before)
   add('arrow-right', 'Came after', found.after)
-  return { about: found.about, article: found.article, history: found.history, rows }
+  return { flag: flagOf(found.flags, year), about: found.about, article: found.article, history: found.history, rows }
 }
 
 // Who has held a spot, in order, one after another. Where two did at once it's the smaller, which is drawn on top.
-export function historyOf({ territories }: BorderFile, holders: readonly number[]): Holder[] {
+export function historyOf({ territories }: BorderFile, holders: readonly number[], sought?: ReadonlySet<number>): Holder[] {
   const turns = [...new Set(holders.flatMap((i) => [firstYearOf(territories[i]), lastYearOf(territories[i]) + 1]))].sort((a, b) => a - b)
   const history: Holder[] = []
   for (let k = 0; k + 1 < turns.length; k++) {
-    const index = holderIn(territories, holders, turns[k])
+    const index = holderIn(territories, holders, turns[k], sought)
     if (index === undefined) continue
     const last = history.at(-1)
     if (last && last.name === territories[index].n && last.to === turns[k] - 1) last.to = turns[k + 1] - 1
@@ -82,5 +85,8 @@ export function historyOf({ territories }: BorderFile, holders: readonly number[
   return history
 }
 
-// The last is the smallest.
-export const holderIn = (territories: readonly Territory[], holders: readonly number[], year: number) => holders.findLast((i) => isOn(territories[i], year))
+// One of those sought (a place opened from the search) if it's there, else the last, which is the smallest.
+export function holderIn(territories: readonly Territory[], holders: readonly number[], year: number, sought?: ReadonlySet<number>): number | undefined {
+  const isHere = (i: number) => isOn(territories[i], year)
+  return (sought && holders.findLast((i) => sought.has(i) && isHere(i))) ?? holders.findLast(isHere)
+}

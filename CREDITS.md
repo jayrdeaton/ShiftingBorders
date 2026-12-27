@@ -56,6 +56,11 @@ The short histories in the drawer are the opening sentences of [English Wikipedi
 contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were changed: shortened, and pronunciations and
 names in other scripts left out. Each links to its article, whose history lists its authors. The texts stay under CC BY-SA 4.0.
 
+## The flags
+
+The flags in the drawer are from [Wikimedia Commons](https://commons.wikimedia.org), made smaller. Only pictures it lists as in the
+public domain or [CC0](https://creativecommons.org/publicdomain/zero/1.0/), or free for any use, are used.
+
 ## The map
 
 [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), ©

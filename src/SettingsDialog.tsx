@@ -26,6 +26,7 @@ const CREDITS: { title: string; links: [string, string][] }[] = [
     title: 'Facts and histories',
     links: [
       ['Wikidata', 'https://www.wikidata.org'],
+      ['Wikimedia Commons', 'https://commons.wikimedia.org'],
       ['Wikipedia (CC BY-SA 4.0)', 'https://en.wikipedia.org']
     ]
   },

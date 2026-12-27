@@ -19,6 +19,9 @@ const FROM_YEAR = 1500
 // Countries and the like. Level 1 is empires and blocs, which lie over them.
 const ADMIN_LEVEL = 2
 const COLORS = 12
+// A color of its own (its place in aging.ts's COLORS): the gold is far from Russia's red, the Soviet Union's blue and Canada's
+// purple. In the red it had, Alaska looked like more of Russia (Jay, 2026-12-26).
+const GIVEN = { 'United States': 2 }
 // Weight (square degrees of the triangle a point makes) under which a point is dropped.
 const SIMPLIFY = 0.0008
 
@@ -56,6 +59,15 @@ function colorAll(entries) {
     const best = taken.map((clash, i) => [clash, used[i], i]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2]
     colors.set(name, best)
     used[best]++
+  }
+  for (const [name, color] of Object.entries(GIVEN)) {
+    colors.set(name, color)
+    for (const other of neighbors.get(name) ?? []) {
+      if (colors.get(other) !== color) continue
+      const taken = Array(COLORS).fill(0)
+      for (const one of neighbors.get(other)) taken[colors.get(one)]++
+      colors.set(other, taken.map((clash, i) => [clash, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1])
+    }
   }
   return colors
 }
