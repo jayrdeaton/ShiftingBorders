@@ -12,7 +12,7 @@ import type { AreaUnit } from './facts'
 import { type MapView, type PlaySpeed, settingsActions } from './redux/settingsSlice'
 import type { RootState } from './redux/store'
 
-// Every source's credit, which their licenses ask for (CREDITS.md has them in full). The one place they're shown.
+// Every source's credit, which their licenses ask for (CREDITS.md has them in full). The flags' own are under each, in the drawer.
 const CREDITS: { title: string; links: [string, string][] }[] = [
   {
     title: 'Borders, adapted from',

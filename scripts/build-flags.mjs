@@ -1,6 +1,7 @@
 // Builds data/flags.json: the flags of the states and peoples in data/facts.json and data/state-facts.json, for the drawer, each with
-// the years it flew as far as Wikidata (CC0) knows them. The pictures are Wikimedia Commons', and only those in the public domain,
-// CC0 or otherwise free for any use, which ask for no credit. Answers and pictures are kept in .facts; delete it to ask again. Run after build-facts.mjs.
+// the years it flew as far as Wikidata (CC0) knows them. The pictures are Wikimedia Commons'. Those in the public
+// domain, CC0 or otherwise free for any use ask for no credit, and each of the others allowed here is written with its own, which the
+// drawer shows under it. Answers and pictures are kept in .facts; delete it to ask again. Run after build-facts.mjs.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,6 +15,8 @@ const HEADERS = { 'user-agent': 'map-data-build/1.0' }
 // Commons makes its small pictures in a few widths, of which this is the one for a flag 40 points wide.
 const WIDTH = 120
 const FREE = /^(public domain|cc0|cc-?zero|pd\b|copyrighted free use$)/i
+// Free too, for a credit: any use and any change is allowed, so not the ones that say NC or ND.
+const CREDITED = /^(cc by(-sa)? \d|attribution$|south korea-gov$|ogl)/i
 // A flag with no date of its own, of a state or a people that's still here and began before this, is taken to be of this year on.
 // Most such are a people's or a province's, first flown long after its first outline.
 const MODERN = 1950
@@ -75,7 +78,82 @@ for (const part of chunks(
   keep('flag-pictures.json', pictures)
 }
 
-const free = wanted.filter((file) => pictures[file] && FREE.test(pictures[file].license))
+const isUsed = (file) => pictures[file] && (FREE.test(pictures[file].license) || CREDITED.test(pictures[file].license))
+const free = wanted.filter(isUsed)
+
+// Who made each of the ones that need a credit, as its page has it: a line of HTML, with more round the name than the name.
+const makers = readKept('flag-makers.json')
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ' }
+const textOf = (html = '') =>
+  html
+    .replace(/<style.*?<\/style>|<[^>]+>/gs, ' ')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&(\w+);/g, (all, name) => ENTITIES[name] ?? all)
+    .replace(/\s+/g, ' ')
+    .trim()
+// Those whose page says it in a way no rule reads, each from what it says.
+const MAKERS = {
+  'Bandera de la Provincia del Chaco.svg': 'Mario Gadotti, Lu1g1-ktupq',
+  'Bandera de la Provincia del Chubut.svg': 'Roxana Vanesa Jones, Government of Chubut',
+  'Die greue van Cleue ende vander Marck.svg': 'Claes Heynenzoon, Arch',
+  'Drapeau de la province de Bretagne (1532).svg': 'GwenofGwened',
+  'Flag of Afghanistan (2001–2002).svg': 'Orange Tuesday, Saul ip, MS05L',
+  'Flag of Burma 1943.svg': 'Jaume Ollé, Rannpháirtí anaithnid',
+  'Flag of Koritsa.svg': 'Titimaster',
+  'Flag of Kujalleq Municipality, Greenland.svg': 'Flagvisioner, Domaleixo, Algkalv',
+  'Flag of NWFP.svg': 'MS05L, Pahari Sahib',
+  'Flag of Punjab.svg': 'MS05L, Jolle',
+  'Flag of Sikkim (1967-1975).svg': 'Nichalp, Goran_tek-en, AnonMoos',
+  'Flag of Spain (1785–1873, 1875–1931).svg': 'Ignaciogavira, HansenBCN, SanchoPanzaXXI',
+  'Flag of the Armenian Soviet Socialist Republic (1922).svg': 'Pacha Tchernof, Crzycheetah, Hugh Jass',
+  'Free Territory Trieste Flag.svg': 'Kuemmjen, Arlon Stok',
+  'Königsbanner 14Jh.svg': 'Carnby, Ronald Preuss',
+  'Medici Flag of Tuscany.png': 'Thomas Gun',
+  'Army Colours of Luxembourg (Obverse).svg': 'Proof02',
+  'Banner of the Electorate of Mainz.svg': 'Sodacan, Daverdis',
+  'Taungoo Imperial Flag.jpg': '193550014@N07 on Flickr'
+}
+const UNNAMED = 'Wikimedia Commons contributors'
+function makerOf(html, user) {
+  const name = textOf(html)
+    .replace(/^No machine-readable author provided\. (.+?) assumed.*$/, '$1')
+    .replace(/ ?\( ?talk( · contribs)? ?\)/gi, '')
+    .replace(/ ?i ?The source code of this SVG.*| ?This (W3C|vector|picture|image has been).*| ?See sourced files?.*/, '')
+    .replace(/^(I, |User:|Drawing created by |Drawn by |Made and uploaded by |Vectored by |First author )/i, '')
+    .replace(/^(The )?original uploader was /i, '')
+    .replace(/ (at|on) (the )?(\w+[ -](language )?Wikipedia|\w+\.wikipedia)$/i, '')
+    .replace(/ ?derivative work: ?/gi, ', ')
+    .replace(/(File:)?[^\s,]+\.(svg|png|gif|jpe?g) ?: ?/gi, '')
+    .replace(/\. Base: File:.*$/, '')
+    .replace(/ ([,;.)])/g, '$1')
+    .replace(/\( /g, '(')
+    .replace(/^[\s,;.]+|[\s,;.]+$/g, '')
+    .replace(/^([^,]+), \1$/, '$1')
+  if (/^own work based/i.test(name)) return user
+  return /^$|^unknown author|^see |https?:|elements that have been/i.test(name) || name.length > 90 ? null : name
+}
+for (const part of chunks(
+  wanted.filter((file) => isUsed(file) && !FREE.test(pictures[file].license) && makers[file] === undefined),
+  50
+)) {
+  const body = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', prop: 'imageinfo', iiprop: 'user|extmetadata', iiextmetadatafilter: 'Artist|Attribution|LicenseUrl', titles: part.map((file) => `File:${file}`).join('|') })
+  const { query } = await (await get('https://commons.wikimedia.org/w/api.php', { method: 'POST', body })).json()
+  const named = new Map((query.normalized ?? []).map(({ from, to }) => [from, to]))
+  const pages = new Map(query.pages.map((page) => [page.title, page.imageinfo?.[0]]))
+  for (const file of part) {
+    const { user, extmetadata } = pages.get(named.get(`File:${file}`) ?? `File:${file}`)
+    makers[file] = { attribution: extmetadata.Attribution?.value, artist: extmetadata.Artist?.value, user, url: extmetadata.LicenseUrl?.value }
+  }
+  keep('flag-makers.json', makers)
+}
+// [who, license, the license's page, the picture's name on Commons]
+function creditOf(file) {
+  const { license } = pictures[file]
+  if (FREE.test(license)) return null
+  const { attribution, artist, user, url } = makers[file]
+  return [MAKERS[file] ?? makerOf(attribution, user) ?? makerOf(artist, user) ?? UNNAMED, license, url?.replace(/^http:/, 'https:') ?? null, file]
+}
+
 const pathOf = (file) => join(PICTURES, createHash('sha1').update(file).digest('hex'))
 const missing = free.filter((file) => !existsSync(`${pathOf(file)}.webp`))
 let done = 0
@@ -102,6 +180,21 @@ function yearsIn(file) {
   if (to !== undefined && to >= from) return { from, to }
   return /(until|to|before|[-\u2013]) ?\d{4}\)/i.test(file) ? { from: null, to: from } : { from, to: null }
 }
+// Wikidata has Venezuela's (Q717) up to a century late. These are the years in the pictures' own names.
+const DATES = {
+  Q717: {
+    'Flag of Venezuela (1811).svg': [1811, 1817],
+    'Bandera de la Guerra a Muerte.svg': [1813, 1814],
+    'Bandera de Angostura (20 de noviembre de 1817).svg': [1817, 1819],
+    'Flag of Venezuela (1830-1836).svg': [1830, 1836],
+    'Flag of Venezuela (1836–1859).svg': [1836, 1859],
+    'Flag of Venezuela (1817 and 1859).svg': [1859, 1859],
+    'Flag of Venezuela (1859–1863).svg': [1859, 1863],
+    'Flag of Venezuela (1863–1905).svg': [1863, 1905],
+    'Flag of Venezuela (1905–1930).svg': [1905, 1930]
+  }
+}
+for (const [id, dates] of Object.entries(DATES)) for (const one of claims[id]?.flags ?? []) if (dates[one.file]) [one.from, one.to] = dates[one.file]
 const isDated = ({ from, to }) => from !== null || to !== null
 // When a picture was adopted, from whichever state says so first: a colony's is often its ruler's.
 const adopted = new Map()
@@ -114,6 +207,7 @@ for (const { flags: all, first } of Object.values(claims)) {
 
 // [picture, from, to], in years, null where there's no end to it.
 const images = []
+const credits = []
 const indexOf = new Map()
 const flags = {}
 for (const [id, { began, ended }] of Object.entries(facts)) {
@@ -130,11 +224,14 @@ for (const [id, { began, ended }] of Object.entries(facts)) {
   const list = [...dated, ...named, ...(one && from < Infinity ? [{ file: one.file, from: from === -Infinity ? null : from, to: null }] : [])]
   const kept = list.flatMap(({ file, from, to }) => {
     if (!free.includes(file) || !existsSync(`${pathOf(file)}.webp`)) return []
-    if (!indexOf.has(file)) indexOf.set(file, images.push(readFileSync(`${pathOf(file)}.webp`).toString('base64')) - 1)
+    if (!indexOf.has(file)) {
+      indexOf.set(file, images.push(readFileSync(`${pathOf(file)}.webp`).toString('base64')) - 1)
+      credits.push(creditOf(file))
+    }
     return [[indexOf.get(file), from, to]]
   })
   if (kept.length) flags[id] = kept
 }
-writeFileSync(join(ROOT, 'data/flags.json'), JSON.stringify({ flags, images }))
+writeFileSync(join(ROOT, 'data/flags.json'), JSON.stringify({ flags, images, credits }))
 const count = (name) => Object.keys(factsOf(name)).filter((id) => flags[id]).length
-console.log(`${wanted.length} flags, ${free.length} free, ${images.length} written, ${(images.join('').length / 1e6).toFixed(1)} MB, for ${count('facts.json')} countries and ${count('state-facts.json')} states`)
+console.log(`${wanted.length} flags, ${free.length} free to use, ${images.length} written, ${credits.filter(Boolean).length} with a credit, ${(images.join('').length / 1e6).toFixed(1)} MB, for ${count('facts.json')} countries and ${count('state-facts.json')} states`)

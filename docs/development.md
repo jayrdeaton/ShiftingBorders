@@ -7,7 +7,7 @@
 - `npm run data:build` runs `build-borders.mjs` (the countries, `data/borders.json`), `build-states.mjs` (the states and provinces in
   them, `data/states.json`), `build-facts.mjs` for each (`data/facts.json`, `data/state-facts.json`), `build-flags.mjs`
   (`data/flags.json`, needs `cwebp`) and `pack.mjs`, which makes the app's four files from them, `assets/borders.db`,
-  `public/territories.json`, `public/states.json` and `public/flags.json`. `npm run data:pack` runs the last alone.
+  `public/territories.json`, `public/states.json` and `public/flags.json`, and `docs/flags.md`, the flags' credits. `npm run data:pack` runs the last alone.
 - Downloads are kept in `.tiles`, `.cliopatria`, `.basemaps`, `.facts` and `.land`. `node scripts/build-borders.mjs --no-gpl` builds
   without historical-basemaps, the GPL-3.0 source; its credit in `SettingsDialog.tsx` would go as well.
 - An outline finds its Wikidata item by OpenHistoricalMap's own tag, Cliopatria's id, or the English Wikipedia article of its name.

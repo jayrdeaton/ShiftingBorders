@@ -146,7 +146,7 @@ console.log(`borders.db ${(file.length / 1e6).toFixed(1)} MB, ${tiles.length} ti
 // each territory's borders by number, as how many and each one's step from the last. All varints, a step zigzagged. Which way
 // round a border runs doesn't matter to whether a spot is inside.
 const zigzag = (value) => (value < 0 ? -value * 2 - 1 : value * 2)
-const { flags, images } = read('flags.json')
+const { flags, images, credits } = read('flags.json')
 async function writeFile(name, topo, territories, { items, facts }) {
   const lines = []
   for (const arc of topo.arcs) {
@@ -187,6 +187,15 @@ function ratioOf(webp) {
   if (kind === 'VP8L') return ((webp.readUInt32LE(21) & 0x3fff) + 1) / (((webp.readUInt32LE(21) >> 14) & 0x3fff) + 1)
   return (webp.readUInt16LE(26) & 0x3fff) / (webp.readUInt16LE(28) & 0x3fff)
 }
-const pictures = JSON.stringify(images.map((image) => [Number(ratioOf(Buffer.from(image, 'base64')).toFixed(3)), image]))
+const pictures = JSON.stringify(images.map((image, i) => [Number(ratioOf(Buffer.from(image, 'base64')).toFixed(3)), image, ...(credits[i] ? [credits[i]] : [])]))
 writeFileSync(join(ROOT, 'public/flags.json'), pictures)
 console.log(`flags.json ${(pictures.length / 1e6).toFixed(1)} MB, ${images.length} flags`)
+
+// The same credits as a page, which CREDITS.md links to.
+const pageOf = (file) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replaceAll(' ', '_')).replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`
+const escaped = (text) => plain(text).replace(/[\\`*_[\]<>|]/g, '\\$&')
+const rows = credits
+  .filter(Boolean)
+  .sort((a, b) => a[3].localeCompare(b[3], 'en'))
+  .map(([by, license, url, file]) => `- [${escaped(file.replace(/\.\w+$/, ''))}](${pageOf(file)}) by ${escaped(by)}, ${url ? `[${license}](${url})` : license}`)
+writeFileSync(join(ROOT, 'docs/flags.md'), `# Flags that need a credit\n\nFrom Wikimedia Commons, made smaller. Written by \`npm run data:pack\`. The other flags are in the public domain, CC0 or free for any use.\n\n${rows.join('\n')}\n`)

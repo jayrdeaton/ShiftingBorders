@@ -67,8 +67,9 @@ The share of the world's land with a border on it:
 | and historical-basemaps | 82%  | 79%  | 80%  | 84%  | 86%  | 97%  | 100% |
 
 The facts are [Wikidata](https://www.wikidata.org)'s, found for 5,858 of the outlines, with a short history from
-Wikipedia for nearly all of those. The flags are [Wikimedia Commons](https://commons.wikimedia.org)', only those in the public domain,
-CC0 or otherwise free for any use, shown in the years Wikidata gives them. Sizes are measured from the outlines, on land.
+Wikipedia for nearly all of those. The flags are [Wikimedia Commons](https://commons.wikimedia.org)',
+[credited to their authors](docs/flags.md) where their licenses ask for it, and shown in the years Wikidata gives them. Sizes are
+measured from the outlines, on land.
 
 Where it falls short:
 

@@ -58,8 +58,10 @@ names in other scripts left out. Each links to its article, whose history lists 
 
 ## The flags
 
-The flags in the drawer are from [Wikimedia Commons](https://commons.wikimedia.org), made smaller. Only pictures it lists as in the
-public domain or [CC0](https://creativecommons.org/publicdomain/zero/1.0/), or free for any use, are used.
+The flags in the drawer are from [Wikimedia Commons](https://commons.wikimedia.org), made smaller. Most are in the public domain,
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/) or free for any use. The others are under Creative Commons Attribution,
+Attribution-ShareAlike or a similar license, and stay under it: [each is listed with its author and license](docs/flags.md), as the
+drawer also has under its facts.
 
 ## The map
 

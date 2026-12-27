@@ -7,7 +7,7 @@ import Animated, { type SharedValue, useAnimatedReaction, useAnimatedStyle } fro
 import { scheduleOnRN } from 'react-native-worklets'
 
 import { type AreaUnit, detailsOf, formatArea, formatDates, type Holder } from './facts'
-import { Flag } from './Flag'
+import { Flag, FlagCredit } from './Flag'
 import { type BorderFile, LAST_YEAR } from './territories'
 
 const LARGEST = 8
@@ -195,6 +195,7 @@ function ContentsNow({ file, year, shown, selected, isState, other, onOther, ask
             ))}
           </View>
         )}
+        {asked && tab === 'stats' && details?.flag !== undefined && <FlagCredit index={details.flag} />}
         {asked && tab === 'wiki' && details?.article && <Article title={details.article} history={details.history} />}
         {asked && ((tab === 'stats' && !details) || (tab === 'wiki' && !details?.article)) && (
           <Text variant='bodyMedium' style={quiet}>

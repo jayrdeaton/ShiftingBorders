@@ -14,8 +14,10 @@ export type Territory = { n: string; s: number; e: number; from: string; to?: st
 export type Dated = [string, number | null, number | null]
 // The same for a flag, by its place in the list of them (scripts/build-flags.mjs).
 export type DatedFlag = [number, number | null, number | null]
-// How many times as wide as it's high, and the picture, a WebP in base64.
-export type Flag = [number, string]
+// Who made a flag's picture, its license, the license's own page if it has one, and the picture's name on Wikimedia Commons.
+export type FlagCredit = [by: string, license: string, url: string | null, file: string]
+// How many times as wide as it's high, the picture, a WebP in base64, and its credit where it needs one.
+export type Flag = [number, string, FlagCredit?]
 // What Wikidata says of a state or a people (scripts/build-facts.mjs).
 export type Facts = { about?: string; article?: string; history?: string; began?: number; ended?: number; capital?: Dated[]; ruler?: Dated[]; government?: Dated[]; language?: string[]; money?: Dated[]; faith?: string[]; people?: [number, number][]; before?: string[]; after?: string[]; flags?: DatedFlag[] }
 // The app's own file (scripts/pack.mjs). The outlines are the map's: here they're only packed, for a tap (tapped.ts).
