@@ -6,11 +6,15 @@ import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 
 import { agedColors, agedGlow, landPaperOf, paintingOf, PAPER, seaPaperOf } from './aging'
+import { inRuns, type Outline, type Runs } from './shoreline'
 import { letterBlocks, momentOf, type Territory } from './territories'
-import { useBorderTiles } from './useBorderTiles'
 import { type Fit, STATES_ZOOM, useCamera } from './useCamera'
+import { useTiles } from './useTiles'
 
 const TILES = 'borders'
+// The same borders line by line, and the shore in short pieces (shoreline.ts).
+const LINES = 'lines'
+const SHORE = 'shore'
 // Under the water, so a claim over the sea doesn't show and coasts are the map's own.
 const UNDER = 'water'
 // The ground's ice at the South Pole (@tastic/map's poleIce.ts), whose last strip is over the water.
@@ -51,6 +55,8 @@ type Props = {
   // The country picked out, or else the state.
   selected: number | undefined
   selectedState: number | undefined
+  // The white line round whichever it is.
+  outline: Outline | null
   // The spot asked about, kept in sight as the drawer rises.
   spot: LonLat | null
   // For a place found by its name, its land in km2, which the map comes to show.
@@ -68,15 +74,15 @@ type Props = {
 
 // The map holds the borders of every year at once, as tiles, and shows a year's by a filter, so nothing is sent to it as the
 // years go by.
-export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, spot, spotKm, spotIsState, fit, onTap, onNear, onMove, width, height, covered }: Props) {
+export function BorderMap({ territories, year, names, ground: groundName, projection, selected, selectedState, outline, spot, spotKm, spotIsState, fit, onTap, onNear, onMove, width, height, covered }: Props) {
   const ground = GROUNDS[groundName]
   const fetched = useMapStyle(false, ground.land)
   const seaFloor = useSeaFloor()
-  const tiles = useBorderTiles()
+  const tiles = useTiles()
   const style = useMemo(() => {
     if (!fetched || !tiles || seaFloor === undefined) return null
     const painted = groundStyle(withoutLabels(withoutRoads(withoutBoundaries(fetched))), ground, seaFloor)
-    return { ...painted, sources: { ...painted.sources, [TILES]: { type: 'vector' as const, url: tiles } } }
+    return { ...painted, sources: { ...painted.sources, [TILES]: { type: 'vector' as const, url: tiles.borders }, [LINES]: { type: 'vector' as const, url: tiles.lines }, [SHORE]: { type: 'vector' as const, url: tiles.shore } } }
   }, [fetched, seaFloor, tiles, ground])
   const [drawn, setDrawn] = useState<typeof style>(null)
   const layer = useRef<View>(null)
@@ -115,7 +121,9 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     const fadeIn = (most: number) => ['interpolate', ['linear'], ['zoom'], STATES_ZOOM, 0, STATES_ZOOM + STATES_FADE, most] as never
     // Hidden with nothing picked, as MapLibre goes through every outline for each layer that isn't, each year.
     const seen = (index: number | undefined) => ({ visibility: index === undefined ? 'none' : 'visible' }) as const
-    const picked = { type: 'line', paint: { 'line-color': '#ffffff', 'line-width': 2 } } as const
+    // A layer keeps the tiles' layer it starts with, so the countries' borders and the states' have one each.
+    const [ofCountry, ofState] = selected === undefined ? [null, outline] : [outline, null]
+    const white = (id: string, sourceLayer: string, runs: Runs | undefined) => ({ id, type: 'line', 'source-layer': sourceLayer, layout: { 'line-join': 'round', 'line-cap': 'round', visibility: runs?.length ? 'visible' : 'none' }, paint: { 'line-color': '#ffffff', 'line-width': 2 }, filter: inRuns(runs ?? []) }) as const
     const bright = { type: 'fill', paint: { 'fill-color': '#ffffff', 'fill-opacity': PICKED_BRIGHT, 'fill-antialias': false } } as const
     const isPicked = ['==', ['get', 'i'], selected ?? -1] as never
     const isPickedState = ['==', ['get', 'i'], selectedState ?? -1] as never
@@ -149,16 +157,18 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
           { ...states, ...bright, id: 'picked-state-bright', layout: seen(selectedState), filter: isPickedState }
         ]
       },
-      // Over the water, or it's missing along a coast: the water covers its outer half and the coast's own line the rest. Where the
-      // outline takes in the sea a country claims, it goes round that.
+      // Its white line. On land that's its borders, which by the sea go under the water, so that they stop at the shore, and
+      // elsewhere over it, for the ones across lakes. Along the sea it's the map's own shore, which the borders are too rough for.
       {
-        id: 'picked-line',
-        styleSource: TILES,
+        id: 'picked-coastal',
+        styleSource: LINES,
         layers: [
-          { ...picked, id: 'picked', 'source-layer': 'outlines', layout: { 'line-join': 'round', ...seen(selected) }, filter: isPicked },
-          { ...picked, id: 'picked-state', 'source-layer': 'states', layout: { 'line-join': 'round', ...seen(selectedState) }, filter: isPickedState }
+          { ...white('picked-coastal', 'lines', ofCountry?.coastal), beforeId: UNDER },
+          { ...white('picked-state-coastal', 'state_lines', ofState?.coastal), beforeId: UNDER }
         ]
-      }
+      },
+      { id: 'picked-inland', styleSource: LINES, layers: [white('picked-inland', 'lines', ofCountry?.inland), white('picked-state-inland', 'state_lines', ofState?.inland)] },
+      { id: 'picked-shore', styleSource: SHORE, layers: [white('picked-shore', 'shore', outline?.shore)] }
     ]
     if (!canName) return list
     return [
@@ -189,7 +199,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         ]
       }
     ]
-  }, [terrain, lettering, selected, selectedState, year, names, paint, canName])
+  }, [terrain, lettering, selected, selectedState, outline, year, names, paint, canName])
   const glow = agedGlow(ground.glow.color, year)
   const space = useMemo(() => groundSpace({ ...ground, glow: { ...ground.glow, color: glow } }), [ground, glow])
 

@@ -20,6 +20,7 @@ import { boxOf, holdersOf, readyTaps } from './tapped'
 import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders, loadStates } from './territories'
 import { Timeline } from './Timeline'
 import type { Fit } from './useCamera'
+import { useOutline } from './useOutline'
 
 const START_YEAR = 1914
 // How long Play stays on a year. From 1500 to today that's about two and a half minutes, one minute, or half of one.
@@ -115,6 +116,8 @@ function Home() {
   const state = smallest !== undefined && stateFile?.territories[smallest].n === picked?.n ? undefined : smallest
   const stateHistory = useMemo(() => (stateFile ? historyOf(stateFile, stateHolders, asked?.states) : []), [stateFile, stateHolders, asked])
   const inState = stateFile !== null && state !== undefined && (wantsState || country === undefined)
+  const shownStates = useMemo(() => (inState ? stateFile.territories.flatMap((one, i) => (isOn(one, year) ? [i] : [])) : []), [inState, stateFile, year])
+  const outline = useOutline(inState ? stateFile : file, inState ? state : country, inState ? shownStates : shown)
   const pickedName = inState ? stateFile.territories[state].n : picked?.n
 
   // How far the drawer is from open, which the facts fade by.
@@ -200,7 +203,7 @@ function Home() {
 
   return (
     <View style={styles.page}>
-      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} spotKm={asked?.km} spotIsState={asked?.states !== undefined} fit={fit} onTap={ask} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
+      {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} outline={outline} selectedState={inState ? state : undefined} spot={asked?.spot ?? null} spotKm={asked?.km} spotIsState={asked?.states !== undefined} fit={fit} onTap={ask} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
       {!file && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
       {file && <MapButton icon='magnify' onPress={openSearch} accessibilityLabel='Search' style={[styles.search, { top: insets.top + 4 }]} />}
       <MapButton icon='cog' onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' style={[styles.settings, { top: insets.top + 4 }]} />

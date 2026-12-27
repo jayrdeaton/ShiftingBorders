@@ -15,7 +15,8 @@ import { fromGeojsonVt } from '@maplibre/vt-pbf'
 import { feature } from 'topojson-client'
 import { presimplify, simplify } from 'topojson-simplify'
 
-import { landAreas } from './land.mjs'
+import { landAreas, seaside } from './land.mjs'
+import { pmtiles, tileId, varint, zigzag } from './pmtiles.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 // The outlines come from tiles of zoom 3 and 1,024 units, so there's nothing finer to keep past this. MapLibre draws it closer in.
@@ -38,51 +39,6 @@ const NO_NAME = 'Unnamed'
 // Names and facts with a plain hyphen for every longer dash.
 const plain = (text) => text.replace(/[\u2013\u2014]/g, '-')
 for (const one of [...territories, ...states]) one.n = plain(one.n)
-
-function varint(out, value) {
-  while (value > 127) {
-    out.push((value % 128) | 128)
-    value = Math.floor(value / 128)
-  }
-  out.push(value)
-}
-
-// PMTiles' order: along a Hilbert curve, a zoom after another.
-function tileId(z, x, y) {
-  let id = (4 ** z - 1) / 3
-  for (let side = 2 ** (z - 1); side >= 1; side /= 2) {
-    const [right, down] = [(x & side) > 0 ? 1 : 0, (y & side) > 0 ? 1 : 0]
-    id += side * side * ((3 * right) ^ down)
-    if (down === 0) {
-      if (right === 1) [x, y] = [side - 1 - (x & (side - 1)), side - 1 - (y & (side - 1))]
-      ;[x, y] = [y, x]
-    }
-  }
-  return id
-}
-
-// https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md, with the one directory it needs.
-function pmtiles(tiles, metadata) {
-  tiles.sort((a, b) => a.id - b.id)
-  const directory = []
-  varint(directory, tiles.length)
-  tiles.forEach(({ id }, i) => varint(directory, id - (tiles[i - 1]?.id ?? 0)))
-  tiles.forEach(() => varint(directory, 1))
-  tiles.forEach(({ data }) => varint(directory, data.length))
-  tiles.forEach((_, i) => varint(directory, i === 0 ? 1 : 0))
-  const root = gzipSync(Buffer.from(directory))
-  const about = gzipSync(JSON.stringify(metadata))
-  const header = Buffer.alloc(127)
-  header.write('PMTiles', 0)
-  header[7] = 3
-  const data = Buffer.concat(tiles.map((tile) => tile.data))
-  const [rootAt, aboutAt] = [127, 127 + root.length]
-  const dataAt = aboutAt + about.length
-  ;[rootAt, root.length, aboutAt, about.length, dataAt, 0, dataAt, data.length, tiles.length, tiles.length, tiles.length].forEach((value, i) => header.writeBigUInt64LE(BigInt(value), 8 + i * 8))
-  header.set([1, 2, 2, 1, 0, MAX_ZOOM], 96)
-  ;[-180, -85, 180, 85].forEach((value, i) => header.writeInt32LE(value * 1e7, 102 + i * 4))
-  return Buffer.concat([header, root, about, data])
-}
 
 const weighed = presimplify(topo)
 const labelsOf = (list) => ({ type: 'FeatureCollection', features: list.flatMap(({ n, s, e, a, at }, i) => (n === NO_NAME ? [] : [{ type: 'Feature', properties: { i, n, s, e, a }, geometry: { type: 'Point', coordinates: at } }])) })
@@ -128,7 +84,7 @@ const tiles = WEIGHTS.flatMap((weight, z) => {
   })
 })
 const fields = { i: 'Number', s: 'Number', e: 'Number' }
-const file = pmtiles(tiles, {
+const file = pmtiles(tiles, MAX_ZOOM, {
   name: 'Shifting Borders',
   vector_layers: [
     { id: 'outlines', fields: { ...fields, c: 'Number' } },
@@ -142,10 +98,57 @@ mkdirSync(join(ROOT, 'assets'), { recursive: true })
 writeFileSync(join(ROOT, 'assets/borders.db'), file)
 console.log(`borders.db ${(file.length / 1e6).toFixed(1)} MB, ${tiles.length} tiles, by zoom ${WEIGHTS.map((_, z) => `${z}: ${(tiles.filter((tile) => tile.z === z).reduce((sum, { data }) => sum + data.length, 0) / 1e6).toFixed(2)}`).join(', ')}`)
 
+// Every shared border once, in stretches numbered as src/shoreline.ts numbers them, for the white line of a place that's picked, in
+// a file of its own as it's only read then. Without the ones no two places ever had at once near a sea, which are the outlines'
+// own rough coasts. A stretch's ends stay at every zoom, and none is along the edge of the world.
+const STRETCH = 8
+const LINE_EXTENTS = [1024, 1024, 1024, 4096]
+const isSeam = ([x1, y1], [x2, y2]) => (Math.abs(x1) > 180 - SEAM && Math.abs(x2) > 180 - SEAM) || (Math.abs(y1) > 85 && Math.abs(y2) > 85)
+function meetingsOf({ arcs, objects }) {
+  const users = arcs.map(() => [])
+  for (const { arcs: own, properties } of objects.borders.geometries) for (const arc of new Set((own ?? []).flat(2).map((arc) => (arc < 0 ? ~arc : arc)))) users[arc].push(properties)
+  return users.map((list) => list.some((a, i) => list.some((b, j) => j > i && a.s < b.e && b.s < a.e)))
+}
+function stretchesOf({ arcs }, meet, weight) {
+  const features = []
+  let i = 0
+  arcs.forEach((arc, which) => {
+    for (let from = 0; from === 0 || from < arc.length - 1; from += STRETCH, i++) {
+      const points = arc.slice(from, from + STRETCH + 1)
+      if (!meet[which] && isByTheSea(points[points.length >> 1])) continue
+      const parts = [[]]
+      points.forEach((point, at) => {
+        if (at && isSeam(points[at - 1], point)) parts.push([])
+        if (at === 0 || at === points.length - 1 || point[2] >= weight) parts.at(-1).push([point[0], point[1]])
+      })
+      const coordinates = parts.filter((part) => part.length > 1)
+      if (coordinates.length) features.push({ type: 'Feature', properties: { i }, geometry: { type: 'MultiLineString', coordinates } })
+    }
+  })
+  return { type: 'FeatureCollection', features }
+}
+const isByTheSea = await seaside()
+const weighedStates = presimplify(statesTopo)
+const [meet, meetStates] = [meetingsOf(topo), meetingsOf(statesTopo)]
+const lineSizes = []
+const lineTiles = WEIGHTS.flatMap((weight, z) => {
+  const extent = LINE_EXTENTS[z]
+  const cut = (data) => new GeoJSONVT(data, { maxZoom: z, indexMaxZoom: 0, tolerance: 0, extent, buffer: (BUFFER * extent) / EXTENT })
+  const cutters = { lines: cut(stretchesOf(weighed, meet, weight)), ...(z === MAX_ZOOM ? { state_lines: cut(stretchesOf(weighedStates, meetStates, 0)) } : {}) }
+  const found = Array.from({ length: 4 ** z }, (_, at) => [at % 2 ** z, Math.floor(at / 2 ** z)]).flatMap(([x, y]) => {
+    const layers = Object.fromEntries(Object.entries(cutters).flatMap(([name, one]) => [[name, one.getTile(z, x, y)]].filter(([, tile]) => tile?.features.length)))
+    return Object.keys(layers).length ? [{ id: tileId(z, x, y), data: gzipSync(fromGeojsonVt(layers, { version: 2, extent }), { level: 9 }) }] : []
+  })
+  lineSizes.push((found.reduce((sum, { data }) => sum + data.length, 0) / 1e6).toFixed(2))
+  return found
+})
+const lineFile = pmtiles(lineTiles, MAX_ZOOM, { name: 'Shifting Borders, line by line', vector_layers: ['lines', 'state_lines'].map((id) => ({ id, fields: { i: 'Number' } })) })
+writeFileSync(join(ROOT, 'assets/lines.db'), lineFile)
+console.log(`lines.db ${(lineFile.length / 1e6).toFixed(1)} MB, by zoom ${lineSizes.join(' ')}`)
+
 // The outlines for a tap (src/tapped.ts): every shared border once, as its number of points and each one's step from the last, then
 // each territory's borders by number, as how many and each one's step from the last. All varints, a step zigzagged. Which way
 // round a border runs doesn't matter to whether a spot is inside.
-const zigzag = (value) => (value < 0 ? -value * 2 - 1 : value * 2)
 const { flags, images, credits } = read('flags.json')
 async function writeFile(name, topo, territories, { items, facts }) {
   const lines = []

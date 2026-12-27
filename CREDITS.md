@@ -1,6 +1,6 @@
 # Credits
 
-The borders (`data/borders.json`, `data/states.json`, `assets/borders.db`, `public/territories.json` and `public/states.json`) come from the sources below. All of them were changed: simplified, cut to the land the ones
+The borders (`data/borders.json`, `data/states.json`, `assets/borders.db`, `assets/lines.db`, `public/territories.json` and `public/states.json`) come from the sources below. All of them were changed: simplified, cut to the land the ones
 before them leave blank, and joined together.
 
 ## Cliopatria
@@ -62,6 +62,12 @@ The flags in the drawer are from [Wikimedia Commons](https://commons.wikimedia.o
 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) or free for any use. The others are under Creative Commons Attribution,
 Attribution-ShareAlike or a similar license, and stay under it: [each is listed with its author and license](docs/flags.md), as the
 drawer also has under its facts.
+
+## The shore
+
+`assets/shore.db` and `public/shore.json` are made from the [land polygons](https://osmdata.openstreetmap.de/data/land-polygons.html)
+of osmdata.openstreetmap.de, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), cut into short pieces. They stay
+under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) (ODbL) 1.0.
 
 ## The map
 

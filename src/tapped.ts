@@ -9,16 +9,16 @@ const NEAR_DEGREES = 2
 // The least of the largest part's size another is worth fitting at.
 const SPECK = 0.005
 
-type Lines = { x: Int32Array; y: Int32Array; starts: Uint32Array; rings: Uint8Array }
+export type Lines = { x: Int32Array; y: Int32Array; starts: Uint32Array; rings: Uint8Array }
 
-function bytesOf(text: string): Uint8Array {
+export function bytesOf(text: string): Uint8Array {
   const raw = atob(text)
   const bytes = new Uint8Array(raw.length)
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
   return bytes
 }
 
-function reader(bytes: Uint8Array) {
+export function reader(bytes: Uint8Array) {
   let at = 0
   const next = () => {
     let value = 0
@@ -35,7 +35,7 @@ function reader(bytes: Uint8Array) {
     const value = next()
     return value & 1 ? -((value + 1) >> 1) : value >> 1
   }
-  return { next, signed }
+  return { next, signed, byte: () => bytes[at++] }
 }
 
 function unpack({ lines, count }: BorderFile): Omit<Lines, 'rings'> {

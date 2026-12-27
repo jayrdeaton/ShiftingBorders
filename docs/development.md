@@ -6,9 +6,11 @@
 
 - `npm run data:build` runs `build-borders.mjs` (the countries, `data/borders.json`), `build-states.mjs` (the states and provinces in
   them, `data/states.json`), `build-facts.mjs` for each (`data/facts.json`, `data/state-facts.json`), `build-flags.mjs`
-  (`data/flags.json`, needs `cwebp`) and `pack.mjs`, which makes the app's four files from them, `assets/borders.db`,
-  `public/territories.json`, `public/states.json` and `public/flags.json`, and `docs/flags.md`, the flags' credits. `npm run data:pack` runs the last alone.
-- Downloads are kept in `.tiles`, `.cliopatria`, `.basemaps`, `.facts` and `.land`. `node scripts/build-borders.mjs --no-gpl` builds
+  (`data/flags.json`, needs `cwebp`) and `pack.mjs`, which makes the app's files from them, `assets/borders.db`,
+  `assets/lines.db`, `public/territories.json`, `public/states.json` and `public/flags.json`, and `docs/flags.md`, the flags' credits. `npm run data:pack` runs the last alone.
+- `npm run data:shore`, which `data:build` ends with, makes the shore, `assets/shore.db` and `public/shore.json`, from
+  OpenStreetMap's land. It's under the ODbL, so no border data goes in those two files, and none of the shore in the others.
+- Downloads are kept in `.tiles`, `.cliopatria`, `.basemaps`, `.facts`, `.land` and `.shore`. `node scripts/build-borders.mjs --no-gpl` builds
   without historical-basemaps, the GPL-3.0 source; its credit in `SettingsDialog.tsx` would go as well.
 - An outline finds its Wikidata item by OpenHistoricalMap's own tag, Cliopatria's id, or the English Wikipedia article of its name.
   Where that article is about something else of the same name (the state of Iowa, not the Iowa people), `scripts/articles.mjs` gives
@@ -45,6 +47,12 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
 
 - `src/aging.ts` has the old map's look: how brown, how much paper on the land and the sea, the glow round the globe, and the year
   it's gone by.
+- The white line round a picked place is the map's own shore along the sea and its borders on land (`src/shoreline.ts`), as the
+  borders are only good to about 5 km and some take in the sea a country claims. Both come in short numbered pieces, and the app
+  works out which are the place's when it's picked: a piece of shore is if the place holds the land just inside it. In 2020 all but
+  348 of 133,000 pieces had an owner (2026-12-27). A border by the sea that no other place shown shares is a rough coast, and is
+  left out. The numbering in `scripts/pack.mjs` and `src/shoreline.ts` has to match (`STRETCH`).
+- MapLibre doesn't take a change of `source-layer` on a layer it has, so the countries' lines and the states' have a layer each.
 - The states are drawn from `STATES_ZOOM` (`src/useCamera.ts`) in, and only the tiles of zoom 3 have them. A tap with them showing
   opens the state, with a link to its country. `public/states.json` is read the first time the map gets that near.
 - The map stops at `NEAREST_ZOOM` (`src/useCamera.ts`), as past it the screen can be all one color. The fit button fits a place's

@@ -7,8 +7,9 @@
   "type": "commonjs",
   "main": "index.ts",
   "scripts": {
-    "data:build": "node scripts/build-borders.mjs && node scripts/build-states.mjs && node scripts/build-facts.mjs && node scripts/build-facts.mjs states && node scripts/build-flags.mjs && npm run data:pack",
+    "data:build": "node scripts/build-borders.mjs && node scripts/build-states.mjs && node scripts/build-facts.mjs && node scripts/build-facts.mjs states && node scripts/build-flags.mjs && npm run data:pack && npm run data:shore",
     "data:pack": "node scripts/pack.mjs",
+    "data:shore": "node scripts/build-shore.mjs",
     "fix": "expo lint . --fix",
     "postinstall": "patch-package --patch-dir node_modules/@tastic/map/patches && copy-maplibre-worker",
     "ios": "expo run:ios --configuration Release --no-bundler",

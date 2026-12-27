@@ -37,7 +37,7 @@ function stretches(geometry, run) {
   }
 }
 
-export async function landAreas(features) {
+async function landCells() {
   const file = join(KEPT, 'countries.geojson')
   if (!existsSync(file)) {
     mkdirSync(KEPT, { recursive: true })
@@ -47,6 +47,33 @@ export async function landAreas(features) {
   }
   const land = new Uint8Array(COLS * ROWS)
   for (const { geometry } of JSON.parse(readFileSync(file, 'utf8')).features) stretches(geometry, (row, from, to) => land.fill(1, row * COLS + from, row * COLS + to))
+  return land
+}
+
+// Whether a spot is at sea or beside it, within a cell or so: what the open Pacific joins on to, so not a lake or the Caspian.
+export async function seaside() {
+  const land = await landCells()
+  const sea = new Uint8Array(COLS * ROWS)
+  const next = [Math.round(ROWS / 2) * COLS + 100]
+  sea[next[0]] = 1
+  while (next.length) {
+    const at = next.pop()
+    const [row, col] = [Math.floor(at / COLS), at % COLS]
+    for (const cell of [row * COLS + ((col + 1) % COLS), row * COLS + ((col + COLS - 1) % COLS), row ? at - COLS : at, row < ROWS - 1 ? at + COLS : at]) {
+      if (land[cell] || sea[cell]) continue
+      sea[cell] = 1
+      next.push(cell)
+    }
+  }
+  return ([lon, lat]) => {
+    const [col, row] = [Math.floor((lon + 180) / CELL), Math.floor((lat + 90) / CELL)]
+    for (let r = Math.max(0, row - 1); r <= Math.min(ROWS - 1, row + 1); r++) for (let c = col - 1; c <= col + 1; c++) if (sea[r * COLS + ((c + COLS) % COLS)]) return true
+    return false
+  }
+}
+
+export async function landAreas(features) {
+  const land = await landCells()
   // The land cells up to each one in its row, so a stretch is one sum.
   const upTo = new Uint16Array((COLS + 1) * ROWS)
   for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) upTo[row * (COLS + 1) + col + 1] = upTo[row * (COLS + 1) + col] + land[row * COLS + col]
