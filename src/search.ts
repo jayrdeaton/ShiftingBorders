@@ -1,6 +1,6 @@
-import { flagOf } from './facts'
+import { flagOf, holderIn } from './facts'
 import { OTHER_NAMES } from './otherNames'
-import { type BorderFile, FIRST_YEAR, firstYearOf, isOn, LAST_YEAR, lastYearOf } from './territories'
+import { type BorderFile, FIRST_YEAR, firstYearOf, LAST_YEAR, lastYearOf } from './territories'
 
 // Everything of one name in one place, however often its borders changed: `members` are its outlines, by their place in the file's
 // list, and `spans` the years it's on the map. `words` is its name as it's searched.
@@ -139,7 +139,7 @@ export function search(places: readonly Place[], text: string): Place[] {
 export function findIn({ territories, facts }: BorderFile, { members, spans }: Place, year: number): Found {
   const years = spans.map(([from, to]) => Math.min(to, Math.max(from, year)))
   const closest = years.reduce((a, b) => (Math.abs(b - year) < Math.abs(a - year) ? b : a))
-  const index = members.findLast((i) => isOn(territories[i], closest)) ?? members[0]
+  const index = holderIn(territories, members, closest, new Set(members)) ?? members[0]
   const { f } = territories[index]
   const found = f === undefined ? undefined : facts[f]
   return { index, year: closest, about: found?.about, flag: flagOf(found?.flags, closest) }

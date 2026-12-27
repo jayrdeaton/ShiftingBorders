@@ -149,6 +149,7 @@ function Home() {
   }, [])
   const openSearch = () => {
     setPlaying(false)
+    close()
     readStates()
     setSearching(true)
   }

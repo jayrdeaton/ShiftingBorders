@@ -85,8 +85,11 @@ export function historyOf({ territories }: BorderFile, holders: readonly number[
   return history
 }
 
-// One of those sought (a place opened from the search) if it's there, else the last, which is the smallest.
+// Of a place opened from the search, its largest outline there, as many had one far from the rest (Norway's Svalbard). Else the
+// last, which is the smallest.
 export function holderIn(territories: readonly Territory[], holders: readonly number[], year: number, sought?: ReadonlySet<number>): number | undefined {
   const isHere = (i: number) => isOn(territories[i], year)
-  return (sought && holders.findLast((i) => sought.has(i) && isHere(i))) ?? holders.findLast(isHere)
+  const own = sought ? holders.filter((i) => sought.has(i) && isHere(i)) : []
+  if (own.length > 0) return own.reduce((a, b) => ((territories[b].km ?? 0) >= (territories[a].km ?? 0) ? b : a))
+  return holders.findLast(isHere)
 }
