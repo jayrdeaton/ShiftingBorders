@@ -11,6 +11,9 @@ import { Flag } from './Flag'
 import { type BorderFile, LAST_YEAR } from './territories'
 
 const LARGEST = 8
+// The room at each side of a row's text in its highlight, past what's above it. As much as there looks to be over and under the
+// letters, whose line is taller than they are.
+const ROW_SIDE = 12
 // Faded in over this much of the drawer's rise, so none of it shows in the closed drawer's foot. Not from the very start, as
 // Android can rest the closed drawer a little off its measure.
 const FADE_FROM = 8
@@ -41,8 +44,8 @@ function Heading({ icon, children }: { icon: string; children: ReactNode }) {
 function Row({ left, right, on, onPress }: { left: string; right: string; on?: boolean; onPress: () => void }) {
   const { colors } = useTheme()
   return (
-    <TouchableRipple onPress={onPress} style={[styles.press, on && { backgroundColor: colors.secondaryContainer }]}>
-      <View style={styles.pressRow}>
+    <TouchableRipple onPress={onPress} style={[styles.row, on && { backgroundColor: colors.secondaryContainer }]}>
+      <View style={styles.rowInside}>
         <Text variant='bodyMedium' style={styles.grow}>
           {left}
         </Text>
@@ -169,7 +172,7 @@ function ContentsNow({ file, year, shown, selected, isState, other, onOther, ask
         </View>
       )}
       {/* From the top again in another tab, or for another article. */}
-      <ScrollView key={asked ? (tab === 'wiki' ? `wiki ${details?.article}` : tab) : 'largest'} showsVerticalScrollIndicator={false} style={styles.grow} contentContainerStyle={styles.content}>
+      <ScrollView key={asked ? (tab === 'wiki' ? `wiki ${details?.article}` : tab) : 'largest'} showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.content}>
         {asked && tab === 'stats' && territory?.x && (
           <Text variant='bodySmall' style={quiet}>
             Its borders and dates are approximate, from {SOURCES[territory.x]}.
@@ -222,7 +225,7 @@ function ContentsNow({ file, year, shown, selected, isState, other, onOther, ask
 
 const styles = StyleSheet.create({
   article: { gap: 4 },
-  content: { gap: 10, paddingBottom: 12, paddingTop: 8 },
+  content: { gap: 10, paddingBottom: 12, paddingHorizontal: ROW_SIDE, paddingTop: 8 },
   fact: { flexDirection: 'row', gap: 6 },
   factIcon: { height: 20, justifyContent: 'center' },
   grow: { flex: 1 },
@@ -234,8 +237,11 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   name: { alignItems: 'center', flexDirection: 'row', gap: 10 },
   press: { borderRadius: 8, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
-  pressRow: { flexDirection: 'row', gap: 12 },
+  row: { borderRadius: 8, marginHorizontal: -ROW_SIDE, paddingHorizontal: ROW_SIDE, paddingVertical: 6 },
+  rowInside: { flexDirection: 'row', gap: 12 },
   rows: { gap: 6 },
+  // As wide as the highlights, which it would cut off.
+  scroll: { flex: 1, marginHorizontal: -ROW_SIDE },
   shrink: { flexShrink: 1 },
   tab: { borderRadius: 12, flex: 1 },
   tabIcon: { alignItems: 'center', borderRadius: 13, height: 26, justifyContent: 'center', width: 52 },
