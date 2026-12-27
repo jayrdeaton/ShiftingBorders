@@ -11,9 +11,10 @@ import { Details } from './Details'
 import { historyOf, holderIn } from './facts'
 import { MapButton } from './MapButton'
 import { Providers } from './Providers'
+import { reasonsOf } from './reasons'
 import type { PlaySpeed } from './redux/settingsSlice'
 import type { RootState } from './redux/store'
-import type { Found, Place } from './search'
+import { changesOf, type Found, type Place, placeOf } from './search'
 import { SearchPanel } from './SearchPanel'
 import { SettingsDialog } from './SettingsDialog'
 import { extentOf, holdersOf, readyTaps } from './tapped'
@@ -87,7 +88,10 @@ function Home() {
   // The borders are unpacked for the first tap once the app has settled.
   useEffect(() => {
     if (!file) return
-    const timer = setTimeout(() => readyTaps(file), 1500)
+    const timer = setTimeout(() => {
+      readyTaps(file)
+      placeOf(file, false, 0)
+    }, 1500)
     return () => clearTimeout(timer)
   }, [file])
 
@@ -129,6 +133,20 @@ function Home() {
   const [hidden, setHidden] = useState(0)
   const noteHidden = useCallback(() => setHidden((count) => count + 1), [])
   const pickedName = inState ? stateFile.territories[state].n : picked?.n
+
+  // The years the picked land changed, for the timeline and its buttons.
+  const own = useMemo(() => {
+    if (!asked || !file) return null
+    return inState ? changesOf(stateFile, true, stateHistory) : changesOf(file, false, history)
+  }, [asked, file, inState, stateFile, stateHistory, history])
+
+  const reasons = useMemo(() => {
+    if (!own || !file) return []
+    return inState ? reasonsOf(stateFile, true, stateHistory, own) : reasonsOf(file, false, history, own)
+  }, [own, file, inState, stateFile, stateHistory, history])
+  // Of the last change up to now, whether or not it has one.
+  const changedAt = own?.findLast((when) => when <= year)
+  const reason = reasons.find(({ at }) => at === changedAt)
 
   // How far the drawer is from open, which the facts fade by.
   const offset = useSharedValue(height)
@@ -258,7 +276,7 @@ function Home() {
       <Drawer side='bottom' open={open} onOpen={() => setOpen(true)} onClose={close} peek={Math.max(peek, 1)} pressToToggle='handle' contentDrag='peek' contentSize height={360} backdropOpacity={0} blockingBackdrop={false} translateOffset={offset}>
         <View style={styles.sheet}>
           <View style={styles.timeline} onLayout={(e) => setTimelineHeight(e.nativeEvent.layout.height)}>
-            <Timeline year={year} caption={file ? (pickedName ?? `${shown.length} states and peoples`) : ''} captionIcon={pickedName === undefined ? 'earth' : 'map-marker'} changes={changes} playing={playing} onYear={choose} onPlay={play} />
+            <Timeline year={year} caption={file ? (pickedName ?? `${shown.length} states and peoples`) : ''} captionIcon={pickedName === undefined ? 'earth' : 'map-marker'} changes={changes} own={own} playing={playing} onYear={choose} onPlay={play} />
           </View>
           {file && (
             <Details
@@ -272,6 +290,8 @@ function Home() {
               onOther={() => setWantsState(!inState)}
               asked={asked !== null}
               history={inState ? stateHistory : history}
+              reasons={reasons}
+              reason={reason}
               unit={areaUnit}
               height={detailsHeight}
               offset={offset}
@@ -289,7 +309,7 @@ function Home() {
         </Animated.View>
       )}
       {searching && file && <SearchPanel file={file} stateFile={stateFile} year={year} top={insets.top + 8} height={height} onFind={find} onClose={closeSearch} />}
-      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} />
+      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} shown={{ year, territory: inState ? stateFile.territories[state] : picked, reason }} />
     </View>
   )
 }

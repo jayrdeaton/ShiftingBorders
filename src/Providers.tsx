@@ -12,7 +12,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Provider as ReduxProvider, shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { PersistGate } from 'redux-persist/integration/react'
 
-import { PALETTE } from './palette'
 import { settingsActions } from './redux/settingsSlice'
 import { persistor, type RootState, store } from './redux/store'
 
@@ -20,12 +19,11 @@ type Props = { children: ReactNode }
 
 function Theme({ children }: Props) {
   const settings = useSelector((state: RootState) => state.theme, shallowEqual)
-  const initialValue = useMemo(() => ({ ...settings, color: PALETTE }), [settings])
   const dispatch = useDispatch()
   const onChange = useCallback((next: ThemeSettings) => dispatch(themeActions.initialize(next)), [dispatch])
   useFonts(MaterialCommunityIcons.font)
   return (
-    <ThemeProvider initialValue={initialValue} onChange={onChange} statusBar={false}>
+    <ThemeProvider initialValue={settings} onChange={onChange} statusBar={false}>
       {children}
     </ThemeProvider>
   )

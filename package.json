@@ -7,7 +7,7 @@
   "type": "commonjs",
   "main": "index.ts",
   "scripts": {
-    "data:build": "node scripts/build-borders.mjs && node scripts/build-states.mjs && node scripts/build-facts.mjs && node scripts/build-facts.mjs states && node scripts/build-flags.mjs && npm run data:pack && npm run data:shore",
+    "data:build": "node scripts/build-borders.mjs && node scripts/build-states.mjs && node scripts/build-facts.mjs && node scripts/build-facts.mjs states && node scripts/build-flags.mjs && node scripts/build-reasons.mjs && npm run data:pack && npm run data:shore",
     "data:pack": "node scripts/pack.mjs",
     "data:shore": "node scripts/build-shore.mjs",
     "fix": "expo lint . --fix",

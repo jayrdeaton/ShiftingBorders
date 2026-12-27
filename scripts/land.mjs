@@ -15,7 +15,8 @@ const FEWEST = 40
 const polygonsOf = (geometry) => (!geometry ? [] : geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates)
 
 // Calls `run(row, from, to)` for each stretch of cells whose middles lie inside.
-function stretches(geometry, run) {
+function stretches(geometry, run, cell = CELL) {
+  const [rowsIn, cols] = [Math.round(180 / cell), Math.round(360 / cell)]
   const rows = new Map()
   for (const polygon of polygonsOf(geometry))
     for (const ring of polygon)
@@ -24,8 +25,8 @@ function stretches(geometry, run) {
         const [x2, y2] = ring[i + 1]
         if (y1 === y2) continue
         const [low, high] = y1 < y2 ? [y1, y2] : [y2, y1]
-        for (let row = Math.max(0, Math.ceil((low + 90) / CELL - 0.5)); row < ROWS && -90 + (row + 0.5) * CELL < high; row++) {
-          const at = x1 + ((-90 + (row + 0.5) * CELL - y1) / (y2 - y1)) * (x2 - x1)
+        for (let row = Math.max(0, Math.ceil((low + 90) / cell - 0.5)); row < rowsIn && -90 + (row + 0.5) * cell < high; row++) {
+          const at = x1 + ((-90 + (row + 0.5) * cell - y1) / (y2 - y1)) * (x2 - x1)
           const here = rows.get(row)
           if (here) here.push(at)
           else rows.set(row, [at])
@@ -33,7 +34,7 @@ function stretches(geometry, run) {
       }
   for (const [row, at] of rows) {
     at.sort((a, b) => a - b)
-    for (let i = 0; i + 1 < at.length; i += 2) run(row, Math.max(0, Math.ceil((at[i] + 180) / CELL - 0.5)), Math.min(COLS, Math.ceil((at[i + 1] + 180) / CELL - 0.5)))
+    for (let i = 0; i + 1 < at.length; i += 2) run(row, Math.max(0, Math.ceil((at[i] + 180) / cell - 0.5)), Math.min(cols, Math.ceil((at[i + 1] + 180) / cell - 0.5)))
   }
 }
 
@@ -86,4 +87,40 @@ export async function landAreas(features) {
     })
     return cells < FEWEST ? 0 : Number(km2.toPrecision(2))
   })
+}
+
+// A place's cells, to tell how much of it changed. One smaller than MANY cells of land gets ones ten times as fine, sea and all.
+const FINE = CELL / 10
+const MANY = 400
+export async function landShapes(features) {
+  const land = await landCells()
+  const cellsOf = (geometry, cell) => {
+    const cells = new Map()
+    const cols = Math.round(360 / cell)
+    const isFine = cell === FINE
+    stretches(
+      geometry,
+      (row, from, to) => {
+        const size = Math.cos(((-90 + (row + 0.5) * cell) * Math.PI) / 180)
+        for (let col = from; col < to; col++) if (isFine || land[row * COLS + col]) cells.set(row * cols + col, size)
+      },
+      cell
+    )
+    return cells
+  }
+  return (index) => {
+    const { geometry } = features[index]
+    const coarse = cellsOf(geometry, CELL)
+    let fine
+    return { coarse, fine: () => (fine ??= cellsOf(geometry, FINE)), isSmall: coarse.size < MANY }
+  }
+}
+// The land only one of two shapes has, as a share of the larger.
+export function shareChanged(a, b) {
+  const [one, other] = a.isSmall && b.isSmall ? [a.fine(), b.fine()] : [a.coarse, b.coarse]
+  const sum = (cells) => cells.values().reduce((total, size) => total + size, 0)
+  let both = 0
+  for (const [cell, size] of one) if (other.has(cell)) both += size
+  const [first, second] = [sum(one), sum(other)]
+  return first + second === 0 ? 0 : (first + second - 2 * both) / Math.max(first, second)
 }

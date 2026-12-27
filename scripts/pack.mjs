@@ -15,6 +15,7 @@ import { fromGeojsonVt } from '@maplibre/vt-pbf'
 import { feature } from 'topojson-client'
 import { presimplify, simplify } from 'topojson-simplify'
 
+import { changesOf } from './changes.mjs'
 import { landAreas, seaside } from './land.mjs'
 import { pmtiles, tileId, varint, zigzag } from './pmtiles.mjs'
 
@@ -150,6 +151,21 @@ console.log(`lines.db ${(lineFile.length / 1e6).toFixed(1)} MB, by zoom ${lineSi
 // each territory's borders by number, as how many and each one's step from the last. All varints, a step zigzagged. Which way
 // round a border runs doesn't matter to whether a spot is inside.
 const { flags, images, credits } = read('flags.json')
+const reasons = read('reasons.json')
+// Each outline's own reasons, as places in the list of them: `w` why it began and `v` why it ended. One that had others cut out of it
+// is several (overlaps.mjs), of which only the first began as OpenHistoricalMap says, and only the last ended so.
+function whysOf(territories) {
+  const list = []
+  const numbers = new Map()
+  const numberOf = (text) => numbers.get(text) ?? (numbers.set(text, list.length), list.push(text) - 1)
+  const ends = new Map()
+  for (const { o, s, e } of territories) if (o !== undefined) ends.set(o, [Math.min(s, ends.get(o)?.[0] ?? s), Math.max(e, ends.get(o)?.[1] ?? e)])
+  const whys = territories.map(({ o, s, e }) => {
+    const [start, end] = reasons[o] ?? []
+    return { ...(start && s === ends.get(o)[0] ? { w: numberOf(plain(start)) } : {}), ...(end && e === ends.get(o)[1] ? { v: numberOf(plain(end)) } : {}) }
+  })
+  return { list, whys }
+}
 async function writeFile(name, topo, territories, { items, facts }) {
   const lines = []
   for (const arc of topo.arcs) {
@@ -165,11 +181,16 @@ async function writeFile(name, topo, territories, { items, facts }) {
     varint(rings, list.length)
     list.forEach((arc, i) => varint(rings, zigzag(arc - (list[i - 1] ?? 0))))
   }
-  const areas = await landAreas(feature(topo, topo.objects.borders).features)
+  const { features } = feature(topo, topo.objects.borders)
+  const areas = await landAreas(features)
   const list = [...new Set(items.filter(Boolean))]
+  const listed = territories.map(({ o, q, a, c, ...rest }, i) => ({ ...rest, ...(areas[i] ? { km: areas[i] } : {}), ...(items[i] ? { f: list.indexOf(items[i]) } : {}) }))
+  const changes = await changesOf(listed, features)
+  const { list: whyList, whys } = whysOf(territories)
   const text = plain(
     JSON.stringify({
-      territories: territories.map(({ o, q, a, c, ...rest }, i) => ({ ...rest, ...(areas[i] ? { km: areas[i] } : {}), ...(items[i] ? { f: list.indexOf(items[i]) } : {}) })),
+      territories: listed.map((one, i) => ({ ...one, ...(changes.has(i) ? { c: changes.get(i) } : {}), ...whys[i] })),
+      reasons: whyList,
       facts: list.map((id) => ({ ...facts[id], ...(flags[id] ? { flags: flags[id] } : {}) })),
       lines: Buffer.from(lines).toString('base64'),
       rings: Buffer.from(rings).toString('base64'),

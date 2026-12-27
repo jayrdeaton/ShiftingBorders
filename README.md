@@ -23,7 +23,11 @@ and disappear. One React Native codebase, for iPhone, iPad, Android and the web.
   that are far off, like Alaska. It pulses when some of a place you pick is out of view.
 - **The map ages.** It's an old one on brown paper in 1500, and its colors brighten as the years go by.
 - **Play, or step a year at a time** either way. Bars over the slider show the years when the most borders changed.
-- **Settings** for playback speed, a globe or a flat map, vivid or muted, place names, light or dark, and square kilometers or miles.
+- **Pick a place and the timeline highlights its changes**: when its land changed hands, and when the borders of whoever held it
+  moved. The buttons then jump from one to the next, and holding one moves a year.
+- **Why a border changed**: the drawer says it in a few words where OpenHistoricalMap does ("1848: Treaty of Guadalupe Hidalgo"), and
+  History lists them all. Something wrong? "Report a mistake" in Settings opens an issue here or an email, with the place and year filled in.
+- **Settings** for the app's color, playback speed, a globe or a flat map, vivid or muted, place names, light or dark, and square kilometers or miles.
 
 Some borders are approximate: they fill land the best source leaves blank, and the drawer says so.
 

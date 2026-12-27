@@ -8,6 +8,9 @@ import { scheduleOnRN } from 'react-native-worklets'
 
 import { type AreaUnit, detailsOf, formatArea, formatDates, type Holder } from './facts'
 import { Flag, FlagCredit } from './Flag'
+import { isReadable } from './palette'
+import { formatReason, type Reason } from './reasons'
+import { SOURCES } from './report'
 import { type BorderFile, LAST_YEAR } from './territories'
 
 const LARGEST = 8
@@ -24,10 +27,8 @@ const TABS: { value: Tab; icon: string; label: string }[] = [
   { value: 'wiki', icon: 'wikipedia', label: 'Wiki' },
   { value: 'history', icon: 'history', label: 'History' }
 ]
-// Where approximate borders come from (Territory's `x`).
-const SOURCES = { 1: 'Cliopatria', 2: 'historical-basemaps' }
 
-type Props = { file: BorderFile; year: number; shown: readonly number[]; selected: number | undefined; isState: boolean; other: string | undefined; onOther: () => void; asked: boolean; history: readonly Holder[]; unit: AreaUnit; height: number; offset: SharedValue<number>; onYear: (year: number) => void; onPick: (index: number) => void }
+type Props = { file: BorderFile; year: number; shown: readonly number[]; selected: number | undefined; isState: boolean; other: string | undefined; onOther: () => void; asked: boolean; history: readonly Holder[]; reasons: readonly Reason[]; reason: Reason | undefined; unit: AreaUnit; height: number; offset: SharedValue<number>; onYear: (year: number) => void; onPick: (index: number) => void }
 
 function Heading({ icon, children }: { icon: string; children: ReactNode }) {
   const { onSurfaceVariant } = useTheme().colors
@@ -57,10 +58,28 @@ function Row({ left, right, on, onPress }: { left: string; right: string; on?: b
   )
 }
 
+// A change of a holder's borders, under it, with why.
+function ReasonRow({ reason: { at, year, texts }, on, onPress }: { reason: Reason; on: boolean; onPress: (at: number) => void }) {
+  const { onSurface, onSurfaceVariant } = useTheme().colors
+  const color = on ? onSurface : onSurfaceVariant
+  return (
+    <TouchableRipple onPress={() => onPress(at)} style={styles.row}>
+      <View style={styles.rowInside}>
+        <Text variant='bodySmall' style={[styles.reasonYear, { color }]}>
+          {year}
+        </Text>
+        <Text variant='bodySmall' style={[styles.grow, { color }]}>
+          {texts.join('; ')}
+        </Text>
+      </View>
+    </TouchableRipple>
+  )
+}
+
 function Link({ icon, label, role, onPress }: { icon: string; label: string; role: 'button' | 'link'; onPress: () => void }) {
   const { colors, dark } = useTheme()
-  // The blue is too dim to read on the dark drawer.
-  const color = dark ? colors.onSurface : colors.primary
+  // The blue is too dim to read on the dark drawer, and a light color on the other.
+  const color = !dark && isReadable(colors.primary, colors.surface) ? colors.primary : colors.onSurface
   return (
     <TouchableRipple onPress={onPress} accessibilityRole={role} style={styles.press}>
       <View style={styles.iconRow}>
@@ -135,7 +154,7 @@ export function Details(props: Props) {
 // In the closed drawer it stays as it was, rather than being made again for every year that plays.
 const Contents = memo(ContentsNow, (was, now) => !was.seen && !now.seen && was.height === now.height)
 
-function ContentsNow({ file, year, shown, selected, isState, other, onOther, asked, history, unit, height, offset, onYear, onPick }: Props & { seen: boolean }) {
+function ContentsNow({ file, year, shown, selected, isState, other, onOther, asked, history, reasons, reason, unit, height, offset, onYear, onPick }: Props & { seen: boolean }) {
   const { colors } = useTheme()
   const quiet = { color: colors.onSurfaceVariant }
   const { territories } = file
@@ -165,6 +184,11 @@ function ContentsNow({ file, year, shown, selected, isState, other, onOther, ask
             {territory && (
               <Text variant='bodySmall' style={quiet}>
                 These borders: {formatDates(territory)}
+              </Text>
+            )}
+            {territory && reason && (
+              <Text variant='bodyMedium' numberOfLines={2} style={styles.reason}>
+                {formatReason(reason)}
               </Text>
             )}
             {other && <Link icon={isState ? 'arrow-up' : 'arrow-down'} label={other} role='button' onPress={onOther} />}
@@ -206,7 +230,14 @@ function ContentsNow({ file, year, shown, selected, isState, other, onOther, ask
           <View>
             <Heading icon='history'>THIS SPOT THROUGH TIME</Heading>
             {history.map(({ name, from, to }) => (
-              <Row key={from} left={name} right={to === LAST_YEAR ? `since ${from}` : from === to ? String(from) : `${from} to ${to}`} on={year >= from && year <= to} onPress={() => onYear(from)} />
+              <View key={from}>
+                <Row left={name} right={to === LAST_YEAR ? `since ${from}` : from === to ? String(from) : `${from} to ${to}`} on={year >= from && year <= to} onPress={() => onYear(from)} />
+                {reasons
+                  .filter(({ at }) => at >= from && at <= to)
+                  .map((one) => (
+                    <ReasonRow key={one.at} reason={one} on={one === reason} onPress={onYear} />
+                  ))}
+              </View>
             ))}
           </View>
         )}
@@ -238,6 +269,8 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   name: { alignItems: 'center', flexDirection: 'row', gap: 10 },
   press: { borderRadius: 8, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
+  reason: { marginTop: 4 },
+  reasonYear: { fontVariant: ['tabular-nums'], marginLeft: 12, width: 34 },
   row: { borderRadius: 8, marginHorizontal: -ROW_SIDE, paddingHorizontal: ROW_SIDE, paddingVertical: 6 },
   rowInside: { flexDirection: 'row', gap: 12 },
   rows: { gap: 6 },

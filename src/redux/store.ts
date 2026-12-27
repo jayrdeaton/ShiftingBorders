@@ -7,10 +7,10 @@ import autoMergeLevel2 from 'redux-persist/lib/stateReconciler/autoMergeLevel2'
 import { PALETTE } from '../palette'
 import settings from './settingsSlice'
 
-// Only the appearance is kept of the theme: its colors are the app's (palette.ts).
+// Kept of the theme: what the settings change.
 const rootReducer = combineReducers({
   settings,
-  theme: persistReducer({ key: 'theme', storage: AsyncStorage, whitelist: ['appearance'] }, createThemeReducer({ color: PALETTE }))
+  theme: persistReducer({ key: 'theme', storage: AsyncStorage, whitelist: ['appearance', 'blur', 'color'] }, createThemeReducer({ color: PALETTE }))
 })
 
 // autoMergeLevel2, so a setting added later still gets its default where settings were stored before it.

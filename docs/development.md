@@ -35,6 +35,15 @@
   with it in another color. `scripts/overlaps.mjs` gives it to the smaller and cuts it out of the larger, which so has more outlines,
   each with its own size. The drawer dates a border's change only if it's in 2% of the place or more. It took the land two places held
   at once from up to 6% to under 0.5% (2026-12-27).
+- The years the timeline highlights for a picked place, which its buttons jump along, are when the spot changed hands (as in
+  History) and when its holder's borders changed. The second are worked out by `data:pack`
+  (`scripts/changes.mjs`) on a grid of land cells: a year counts once 2% of the place's land differs from the last one that did.
+  The script loads the app's own `src/search.ts` and `src/facts.ts`, so both always mean the same place and outline.
+- Why a border changed is OpenHistoricalMap's own note on the outline that came or went then (`start_event` and `end_event`), kept in
+  `data/reasons.json` by `scripts/build-reasons.mjs`. `src/reasons.ts` takes one only from the very outline, never a neighbor's, so
+  about two thirds of the changes have one, few before 1650. "Around" is for years with more than one. Mistakes are put right in
+  `CORRECTIONS` in `scripts/reasons.mjs`, then `node scripts/build-reasons.mjs && npm run data:pack`, and best of all on
+  OpenHistoricalMap itself.
 - A place keeps the color it has in `data/borders.json` when that's built again, and only a new name is given one.
 - Adding OpenHistoricalMap's other levels or finer tiles, or all of Cliopatria, to the countries was measured to add a point at most.
 - The Bantu peoples and the Khoisan are on historical-basemaps' map of 1500 but not its later ones, so Africa has more on it in

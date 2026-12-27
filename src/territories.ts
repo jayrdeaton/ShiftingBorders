@@ -8,8 +8,10 @@ export const LAST_YEAR = 2026
 // One version of a territory, from one date to the next, by its place in the list (its `i` in the map's tiles). `s` and `e` are
 // decimal years, `from` and `to` the dates as OpenHistoricalMap has them ('1763-02-10', '1763'), `at` where its name goes, `km`
 // its land in km2 and `f` its facts. `x` marks one that fills land OpenHistoricalMap leaves blank, with approximate borders and
-// dates: 1 from Cliopatria, 2 from historical-basemaps, which has a map for some years, peoples as well as states.
-export type Territory = { n: string; s: number; e: number; from: string; to?: string; at: LonLat; km?: number; f?: number; x?: 1 | 2 }
+// dates: 1 from Cliopatria, 2 from historical-basemaps, which has a map for some years, peoples as well as states. `c` is on the
+// first of a place's outlines only: the years its borders changed (scripts/changes.mjs). `w` and `v` are why it
+// began and ended, by their place in the file's `reasons`.
+export type Territory = { n: string; s: number; e: number; from: string; to?: string; at: LonLat; km?: number; f?: number; x?: 1 | 2; c?: number[]; w?: number; v?: number }
 // [name, from, to], in years, null where Wikidata has none.
 export type Dated = [string, number | null, number | null]
 // The same for a flag, by its place in the list of them (scripts/build-flags.mjs).
@@ -21,7 +23,7 @@ export type Flag = [number, string, FlagCredit?]
 // What Wikidata says of a state or a people (scripts/build-facts.mjs).
 export type Facts = { about?: string; article?: string; history?: string; began?: number; ended?: number; capital?: Dated[]; ruler?: Dated[]; government?: Dated[]; language?: string[]; money?: Dated[]; faith?: string[]; people?: [number, number][]; before?: string[]; after?: string[]; flags?: DatedFlag[] }
 // The app's own file (scripts/pack.mjs). The outlines are the map's: here they're only packed, for a tap (tapped.ts).
-export type BorderFile = { territories: Territory[]; facts: Facts[]; lines: string; rings: string; count: number; transform: { scale: [number, number]; translate: [number, number] } }
+export type BorderFile = { territories: Territory[]; facts: Facts[]; reasons: string[]; lines: string; rings: string; count: number; transform: { scale: [number, number]; translate: [number, number] } }
 
 export const loadBorders = (): Promise<BorderFile> => loadFile('territories')
 // The states and provinces inside the countries, in the same form.

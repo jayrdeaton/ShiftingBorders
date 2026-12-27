@@ -1,4 +1,4 @@
-import { flagOf, holderIn } from './facts'
+import { flagOf, type Holder, holderIn } from './facts'
 import { OTHER_NAMES } from './otherNames'
 import { type BorderFile, FIRST_YEAR, firstYearOf, LAST_YEAR, lastYearOf } from './territories'
 
@@ -103,6 +103,27 @@ export function placesOf(file: BorderFile, isState: boolean): Place[] {
   }
   known.set(file, places)
   return places
+}
+
+const placed = new WeakMap<BorderFile, Map<number, Place>>()
+
+// The place an outline is one of. None for one with no name.
+export function placeOf(file: BorderFile, isState: boolean, index: number): Place | undefined {
+  let byMember = placed.get(file)
+  if (!byMember) {
+    byMember = new Map(placesOf(file, isState).flatMap((place) => place.members.map((member) => [member, place])))
+    placed.set(file, byMember)
+  }
+  return byMember.get(index)
+}
+
+// The years a spot's land changed, by who has held it: when each took it, and when the borders of the one holding it changed.
+export function changesOf(file: BorderFile, isState: boolean, history: readonly Holder[]): number[] {
+  return history.flatMap(({ index, from, to }) => {
+    const place = placeOf(file, isState, index)
+    const own = place ? (file.territories[place.members[0]].c ?? []) : []
+    return [...(from > FIRST_YEAR ? [from] : []), ...own.filter((year) => year > from && year <= to)]
+  })
 }
 
 // How well a name fits, 0 the best, or null: the whole name, all of another name for it, its start or whole words of it, the start of
