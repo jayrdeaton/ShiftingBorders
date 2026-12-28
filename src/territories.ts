@@ -36,6 +36,16 @@ export const loadFlags = () => (flags ??= loadFlagFile().catch(() => ((flags = u
 // A year is shown as it was at its middle, so a change shows in the year after it at the latest.
 export const momentOf = (year: number) => year + 0.5
 export const isOn = ({ s, e }: Territory, year: number) => s <= momentOf(year) && e > momentOf(year)
+// Which of them are on the map in a year. Play asks for every year, so each is only looked at once.
+export function shownIn(territories: readonly Territory[], year: number): number[] {
+  const at = momentOf(year)
+  const shown: number[] = []
+  for (let i = 0; i < territories.length; i++) {
+    const { s, e } = territories[i]
+    if (s <= at && e > at) shown.push(i)
+  }
+  return shown
+}
 // The first year on the slider that shows it.
 export const firstYearOf = ({ s }: Territory) => Math.max(FIRST_YEAR, Math.ceil(s - 0.5))
 export const lastYearOf = ({ e }: Territory) => Math.min(LAST_YEAR, Math.ceil(e - 0.5) - 1)

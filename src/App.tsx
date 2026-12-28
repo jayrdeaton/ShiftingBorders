@@ -20,7 +20,7 @@ import { SettingsDialog } from './SettingsDialog'
 import { loadShore } from './shoreline'
 import { quietly } from './steps'
 import { extentOf, holdersOf, tapsOf } from './tapped'
-import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders, loadStates } from './territories'
+import { type BorderFile, changesByYear, FIRST_YEAR, LAST_YEAR, loadBorders, loadStates, shownIn } from './territories'
 import { Timeline } from './Timeline'
 import type { Fit } from './useCamera'
 import { useOutline } from './useOutline'
@@ -120,7 +120,7 @@ function Home() {
   }, [playing, playSpeed])
   if (playing && year === LAST_YEAR) setPlaying(false)
 
-  const shown = useMemo(() => file?.territories.flatMap((one, i) => (isOn(one, year) ? [i] : [])) ?? [], [file, year])
+  const shown = useMemo(() => (file ? shownIn(file.territories, year) : []), [file, year])
   const changes = useMemo(() => (file ? changesByYear(file.territories) : []), [file])
   const history = useMemo(() => (file && asked ? historyOf(file, asked.holders, asked.countries) : []), [file, asked])
   const country = file && asked ? holderIn(file.territories, asked.holders, year, asked.countries) : undefined
@@ -131,7 +131,7 @@ function Home() {
   const state = smallest !== undefined && stateFile?.territories[smallest].n === picked?.n ? undefined : smallest
   const stateHistory = useMemo(() => (stateFile ? historyOf(stateFile, stateHolders, asked?.states) : []), [stateFile, stateHolders, asked])
   const inState = stateFile !== null && state !== undefined && (wantsState || country === undefined)
-  const shownStates = useMemo(() => (inState ? stateFile.territories.flatMap((one, i) => (isOn(one, year) ? [i] : [])) : []), [inState, stateFile, year])
+  const shownStates = useMemo(() => (inState ? shownIn(stateFile.territories, year) : []), [inState, stateFile, year])
   const outline = useOutline(inState ? stateFile : file, inState ? state : country, inState ? shownStates : shown, asked)
   const spotAsked = asked?.spot
   // Asked for only when it's needed, as it takes too long to be done with each tap or year.
@@ -232,17 +232,20 @@ function Home() {
     // Without them the countries still work, and the next time the map gets near they're asked for again.
     loadStates().then(setStateFile, () => (nearing.current = false))
   }, [])
-  const openSearch = () => {
+  const openSearch = useCallback(() => {
     setPlaying(false)
     close()
     readStates()
     setSearching(true)
-  }
+  }, [close, readStates])
+  const openSettings = useCallback(() => setSettingsOpen(true), [])
   // The place picked out, or with none the whole world.
-  const fitMap = () => {
+  const fitMap = useCallback(() => {
     const to = extent()
     setFit({ box: to?.box ?? null, whole: to?.whole ?? null })
-  }
+  }, [extent])
+  const underTop = useMemo(() => ({ top: insets.top + 4 }), [insets.top])
+  const [searchPlace, settingsPlace] = useMemo(() => [StyleSheet.compose(styles.search, underTop), StyleSheet.compose(styles.settings, underTop)], [underTop])
   const closeSearch = useCallback(() => setSearching(false), [])
   const find = useCallback(
     ({ isState, members }: Place, found: Found) => {
@@ -282,8 +285,8 @@ function Home() {
     <View style={styles.page}>
       {file && timelineHeight > 0 && <BorderMap key={mapView} territories={file.territories} year={year} names={names} ground={mapColor} projection={mapView === 'flat' ? 'mercator' : 'globe'} selected={inState ? undefined : country} outline={outline} selectedState={inState ? state : undefined} spot={settled?.spot ?? null} spotKm={settled?.km} spotIsState={settled?.states !== undefined} fit={fit} extent={extent} onHidden={noteHidden} onTouch={touch} onTap={settle} onUntouch={untouch} onNear={readStates} onMove={noteMove} width={width} height={height} covered={covered} />}
       {!file && <Text style={styles.message}>{error ?? 'Loading the borders...'}</Text>}
-      {file && <MapButton icon='magnify' onPress={openSearch} accessibilityLabel='Search' style={[styles.search, { top: insets.top + 4 }]} />}
-      <MapButton icon='cog' onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' style={[styles.settings, { top: insets.top + 4 }]} />
+      {file && <MapButton icon='magnify' onPress={openSearch} accessibilityLabel='Search' style={searchPlace} />}
+      <MapButton icon='cog' onPress={openSettings} accessibilityLabel='Settings' style={settingsPlace} />
       <Drawer side='bottom' open={open} onOpen={() => setOpen(true)} onClose={close} peek={Math.max(peek, 1)} pressToToggle='handle' contentDrag='peek' contentSize height={360} backdropOpacity={0} blockingBackdrop={false} translateOffset={offset}>
         <View style={styles.sheet}>
           <View style={styles.timeline} onLayout={(e) => setTimelineHeight(e.nativeEvent.layout.height)}>

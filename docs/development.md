@@ -149,13 +149,26 @@ first launch and black on all four after it. `useTiles` downloaded the three til
 `Asset.fromModule`, which hands back a new, empty asset each time when the app runs from its own bundle, so `tiles` stayed null.
 Now each is looked up once and kept: there on four launches of four. The table was measured with that fix.
 
-| What                              | Map frames a second | Notes                                                           |
-| --------------------------------- | ------------------- | --------------------------------------------------------------- |
-| Spinning the globe                | 13                  | 14 to 15 in later runs, 34 with none of the app's layers        |
-| Spinning, zoomed in to the states | 6                   |                                                                 |
-| Playing                           | 6                   | MapLibre's thread is busy 95% of the time, JavaScript about 80% |
-| Playing while spinning            | 5                   |                                                                 |
-| Idle                              | none drawn          |                                                                 |
+| What                                     | Map frames a second, 2026-12-27 | 2026-12-28 |
+| ---------------------------------------- | ------------------------------- | ---------- |
+| Spinning the globe                       | 13 to 15                        | 38         |
+| Spinning, zoomed in by one or two levels | 9 to 14                         | 19 to 26   |
+| Playing                                  | 5 to 6                          | 28 to 30   |
+| Playing while spinning                   | 5 to 6                          | 28 to 30   |
+
+What made the difference on 2026-12-28, spinning in 1914 from 15 frames a second:
+
+- Each border is in the tiles once, with the years it's anyone's (`borders` and `state_borders`, made by `bordersOf` in
+  `scripts/pack.mjs`), where both neighbors' outlines used to be drawn over each other. With plain corners in place of rounded ones
+  and no `symbol-sort-key` on the names (the tiles have them largest first already), 21. The sort made MapLibre Native draw each
+  name by itself, over half its thread's work in a frame.
+- The graphics chip was then the limit, 65 to 80 ms behind. The map is drawn at two pixels a point at most on Android and stretched
+  to fit (`DRAWN` in `src/BorderMap.tsx`; the Stylo has 2.6), 38. Sizes and zooms on the map have to be given in its terms. In some 35
+  screenshots since, one, from a trial of it, had most of the screen white. It hasn't been seen again.
+- The old paper's layers are hidden from 1960 on. MapLibre Native draws a layer with no opacity all the same: 22 in 2000, and 25
+  without.
+- Playing was held up by the borders' tiles, made again for each year, and by about 88 ms of rendering a year in JavaScript. The
+  buttons over the map are no longer rendered for each year, and finding who's there looks at each outline once.
 
 - The stars (`SpaceStars` in `@tastic/map`) froze the UI for up to 3.9 s at launch and 4.0 s on the first pick: each star layer had
   a mask the size of the screen, which Android 10 draws on the CPU. The package now leaves out the stars behind the globe instead,
@@ -168,7 +181,6 @@ Now each is looked up once and kept: there on four launches of four. The table w
 - The first white line blocked the JavaScript for another 1.6 to 1.8 s. It's now worked out in steps of 60 ms, and shows in 0.2 s
   for Austria-Hungary and 2 s for the Russian Empire, the most work of any. While playing, a year's line is finished before the
   latest year's is started, so for a place that big it can be some 3 s behind.
-- Spinning with one part of the map left out, from 13 to 15: borders 20, names 17, old paper 17, coast 15.
 - Memory: 688 MB after a pick, a zoom in and some playing.
 
 ## Icon

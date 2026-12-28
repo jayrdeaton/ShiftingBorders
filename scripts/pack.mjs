@@ -68,11 +68,53 @@ function hideSeam(ring, z, x) {
   })
   return moved
 }
+const STRETCH = 8
+const isSeam = ([x1, y1], [x2, y2]) => (Math.abs(x1) > 180 - SEAM && Math.abs(x2) > 180 - SEAM) || (Math.abs(y1) > 85 && Math.abs(y2) > 85)
+function usersOf({ arcs, objects }) {
+  const users = arcs.map(() => [])
+  for (const { arcs: own, properties } of objects.borders.geometries) for (const arc of new Set((own ?? []).flat(2).map((arc) => (arc < 0 ? ~arc : arc)))) users[arc].push(properties)
+  return users
+}
+const meetingsOf = (users) => users.map((list) => list.some((a, i) => list.some((b, j) => j > i && a.s < b.e && b.s < a.e)))
+const isByTheSea = await seaside()
+const weighedStates = presimplify(statesTopo)
+const [users, usersInStates] = [usersOf(topo), usersOf(statesTopo)]
+const [meet, meetStates] = [meetingsOf(users), meetingsOf(usersInStates)]
+// Every border as the map draws it, once, where both neighbors' outlines have it, with the years it's anyone's: half the points for
+// a phone to draw each frame. Without the outlines' own rough coasts, which lie under the water or beside the map's own.
+function bordersOf({ arcs }, users, meet, weight) {
+  const byYears = new Map()
+  arcs.forEach((arc, which) => {
+    const parts = []
+    let part = null
+    for (let at = 1; at < arc.length; at++) {
+      const from = at - 1 - ((at - 1) % STRETCH)
+      const middle = arc[Math.min(from + (STRETCH >> 1), arc.length - 1)]
+      if (isSeam(arc[at - 1], arc[at]) || (!meet[which] && isByTheSea(middle))) {
+        // The point it stops at stays.
+        if (part && part.at(-1) !== arc[at - 1]) part.push(arc[at - 1])
+        part = null
+        continue
+      }
+      if (!part) parts.push((part = [arc[at - 1]]))
+      if (at === arc.length - 1 || arc[at][2] >= weight) part.push(arc[at])
+    }
+    const lines = parts.filter((points) => points.length > 1).map((points) => points.map(([x, y]) => [x, y]))
+    if (lines.length === 0) return
+    const spans = []
+    for (const { s, e } of [...users[which]].sort((a, b) => a.s - b.s)) {
+      if (spans.length && s <= spans.at(-1)[1]) spans.at(-1)[1] = Math.max(spans.at(-1)[1], e)
+      else spans.push([s, e])
+    }
+    for (const [s, e] of spans) byYears.set(`${s} ${e}`, [...(byYears.get(`${s} ${e}`) ?? []), ...lines])
+  })
+  return { type: 'FeatureCollection', features: [...byYears].map(([years, coordinates]) => ({ type: 'Feature', properties: { s: Number(years.split(' ')[0]), e: Number(years.split(' ')[1]) }, geometry: { type: 'MultiLineString', coordinates } })) }
+}
 const cutter = (data, z) => new GeoJSONVT(data, { maxZoom: z, indexMaxZoom: 0, tolerance: 0, extent: EXTENT, buffer: BUFFER })
 const tiles = WEIGHTS.flatMap((weight, z) => {
   const { features } = feature(simplify(weighed, weight), topo.objects.borders)
   const shapes = { type: 'FeatureCollection', features: features.flatMap(({ geometry, properties: { s, e, c } }, i) => (geometry ? [{ type: 'Feature', properties: { i, s, e, c }, geometry }] : [])) }
-  const cutters = { outlines: cutter(shapes, z), names: cutter(label, z), paper: cutter(world, z), ...(z === MAX_ZOOM ? { states: cutter(stateShapes, z), state_names: cutter(stateLabel, z) } : {}) }
+  const cutters = { outlines: cutter(shapes, z), borders: cutter(bordersOf(weighed, users, meet, weight), z), names: cutter(label, z), paper: cutter(world, z), ...(z === MAX_ZOOM ? { states: cutter(stateShapes, z), state_borders: cutter(bordersOf(weighedStates, usersInStates, meetStates, 0), z), state_names: cutter(stateLabel, z) } : {}) }
   return Array.from({ length: 4 ** z }, (_, at) => [at % 2 ** z, Math.floor(at / 2 ** z)]).flatMap(([x, y]) => {
     const layers = Object.fromEntries(
       Object.entries(cutters).flatMap(([name, one]) => {
@@ -89,9 +131,11 @@ const file = pmtiles(tiles, MAX_ZOOM, {
   name: 'Shifting Borders',
   vector_layers: [
     { id: 'outlines', fields: { ...fields, c: 'Number' } },
+    { id: 'borders', fields: { s: 'Number', e: 'Number' } },
     { id: 'names', fields: { ...fields, n: 'String', a: 'Number' } },
     { id: 'paper', fields: {} },
     { id: 'states', fields },
+    { id: 'state_borders', fields: { s: 'Number', e: 'Number' } },
     { id: 'state_names', fields: { ...fields, n: 'String', a: 'Number' } }
   ]
 })
@@ -102,14 +146,7 @@ console.log(`borders.db ${(file.length / 1e6).toFixed(1)} MB, ${tiles.length} ti
 // Every shared border once, in stretches numbered as src/shoreline.ts numbers them, for the white line of a place that's picked, in
 // a file of its own as it's only read then. Without the ones no two places ever had at once near a sea, which are the outlines'
 // own rough coasts. A stretch's ends stay at every zoom, and none is along the edge of the world.
-const STRETCH = 8
 const LINE_EXTENTS = [1024, 1024, 1024, 4096]
-const isSeam = ([x1, y1], [x2, y2]) => (Math.abs(x1) > 180 - SEAM && Math.abs(x2) > 180 - SEAM) || (Math.abs(y1) > 85 && Math.abs(y2) > 85)
-function meetingsOf({ arcs, objects }) {
-  const users = arcs.map(() => [])
-  for (const { arcs: own, properties } of objects.borders.geometries) for (const arc of new Set((own ?? []).flat(2).map((arc) => (arc < 0 ? ~arc : arc)))) users[arc].push(properties)
-  return users.map((list) => list.some((a, i) => list.some((b, j) => j > i && a.s < b.e && b.s < a.e)))
-}
 function stretchesOf({ arcs }, meet, weight) {
   const features = []
   let i = 0
@@ -128,9 +165,6 @@ function stretchesOf({ arcs }, meet, weight) {
   })
   return { type: 'FeatureCollection', features }
 }
-const isByTheSea = await seaside()
-const weighedStates = presimplify(statesTopo)
-const [meet, meetStates] = [meetingsOf(topo), meetingsOf(statesTopo)]
 const lineSizes = []
 const lineTiles = WEIGHTS.flatMap((weight, z) => {
   const extent = LINE_EXTENTS[z]

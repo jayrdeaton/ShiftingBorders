@@ -1,9 +1,9 @@
-import { canDrawNames, type GroundName, GROUNDS, groundSpace, groundStyle, type LonLat, MAP_INK, type MapLayer, type MapSource, MapSurface, terrainSources, useMapStyle, useSeaFloor, withoutBoundaries, withoutLabels, withoutRoads } from '@tastic/map'
+import { canDrawNames, type GroundName, GROUNDS, groundSpace, groundStyle, type LonLat, MAP_INK, type MapCamera, type MapLayer, type MapSource, MapSurface, terrainSources, useMapStyle, useSeaFloor, withoutBoundaries, withoutLabels, withoutRoads } from '@tastic/map'
 import type { MapProjection } from '@tastic/map/geo'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { PixelRatio, Platform, StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated'
 
 import { agedColors, agedGlow, landPaperOf, paintingOf, PAPER, seaPaperOf } from './aging'
 import { inRuns, type Outline, type Runs } from './shoreline'
@@ -24,12 +24,23 @@ const POLE_ICE = 'pole-ice'
 const BASE = 'openmaptiles'
 // The ground's sea well clear of any coast (@tastic/map's openSea.ts), which hides where the map's sea stops short of the North Pole.
 const OPEN_SEA = 'open-sea'
+// The corners of lines too thin for them to show. Rounded ones have several times the points to draw.
+const THIN_JOIN = 'miter'
+// Android's map is drawn at two pixels a point at most and stretched to fit: filling the screen's own is most of a slow phone's
+// frame (a Stylo 6 turns the globe at twice the rate), and hard to see. So the map is this much smaller than the screen, its zoom
+// is that much further out, and the sizes on it are to be multiplied by this.
+const DRAWN = Platform.OS === 'android' ? Math.min(1, 2 / PixelRatio.get()) : 1
+const DRAWN_ZOOM = Math.log2(DRAWN)
+const drawnCamera = (view: MapCamera): MapCamera => {
+  'worklet'
+  return { ...view, zoom: view.zoom + DRAWN_ZOOM, offset: { x: (view.offset?.x ?? 0) * DRAWN, y: (view.offset?.y ?? 0) * DRAWN } }
+}
 // Every coast, softer than a border between countries, so that the land's color doesn't look flooded where it stops (Jay,
 // 2026-12-26). Fainter far out, where small islands are all coast. No lakes or rivers.
 const COAST: MapSource = {
   id: 'coast',
   styleSource: BASE,
-  layers: [{ id: 'coast', type: 'line', 'source-layer': 'water', beforeId: OPEN_SEA, filter: ['==', ['get', 'class'], 'ocean'], layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 3, 0.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 3, 0.55] } }]
+  layers: [{ id: 'coast', type: 'line', 'source-layer': 'water', beforeId: OPEN_SEA, filter: ['==', ['get', 'class'], 'ocean'], layout: { 'line-join': THIN_JOIN }, paint: { 'line-color': MAP_INK.text, 'line-width': ['interpolate', ['linear'], ['zoom'], DRAWN_ZOOM, 0.5 * DRAWN, 3 + DRAWN_ZOOM, 0.8 * DRAWN], 'line-opacity': ['interpolate', ['linear'], ['zoom'], DRAWN_ZOOM, 0.4, 3 + DRAWN_ZOOM, 0.55] } }]
 }
 // The states come in over this much of the zoom.
 const STATES_FADE = 0.4
@@ -108,6 +119,8 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
   const night = useAnimatedStyle(() => ({ opacity: dark.value }))
   const { camera, startCamera, gesture } = useCamera({ layer, width, height, covered, projection, spot, spotKm, spotIsState, isState: selectedState !== undefined, fit, extent, onHidden, onTouch, onTap, onUntouch, onNear, onMove })
 
+  const drawnAs = useDerivedValue(() => drawnCamera(camera.value))
+
   const terrain = useMemo(() => (style ? terrainSources(style, ground, drawn === style) : []), [style, drawn, ground])
   // maplibre-gl 6.23 can keep an old tile of names for good when the year changes while it's still fetching their lettering,
   // so all of it is fetched as the map starts, for a name no one sees.
@@ -129,12 +142,14 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
     const filter = ['all', ['<=', ['get', 's'], momentOf(year)], ['>', ['get', 'e'], momentOf(year)]] as never
     const outlines = { 'source-layer': 'outlines', beforeId: UNDER } as const
     const states = { 'source-layer': 'states', beforeId: UNDER } as const
-    const fadeIn = (most: number) => ['interpolate', ['linear'], ['zoom'], STATES_ZOOM, 0, STATES_ZOOM + STATES_FADE, most] as never
+    const fadeIn = (most: number) => ['interpolate', ['linear'], ['zoom'], STATES_ZOOM + DRAWN_ZOOM, 0, STATES_ZOOM + DRAWN_ZOOM + STATES_FADE, most] as never
     // Hidden with nothing picked, as MapLibre goes through every outline for each layer that isn't, each year.
     const seen = (index: number | undefined) => ({ visibility: index === undefined ? 'none' : 'visible' }) as const
+    // MapLibre Native draws a layer too clear to see all the same, a tenth of a slow phone's frame.
+    const papered = { visibility: painting > 0 ? 'visible' : 'none' } as const
     // A layer keeps the tiles' layer it starts with, so the countries' borders and the states' have one each.
     const [ofCountry, ofState] = selected === undefined ? [null, outline] : [outline, null]
-    const white = (id: string, sourceLayer: string, runs: Runs | undefined) => ({ id, type: 'line', 'source-layer': sourceLayer, layout: { 'line-join': 'round', 'line-cap': 'round', visibility: runs?.length ? 'visible' : 'none' }, paint: { 'line-opacity-transition': { duration: outline ? OUTLINE_MS : GOES_MS, delay: 0 }, 'line-opacity': outline ? 1 : 0, 'line-color': '#ffffff', 'line-width': 2 }, filter: inRuns(runs ?? []) }) as const
+    const white = (id: string, sourceLayer: string, runs: Runs | undefined) => ({ id, type: 'line', 'source-layer': sourceLayer, layout: { 'line-join': 'round', 'line-cap': 'round', visibility: runs?.length ? 'visible' : 'none' }, paint: { 'line-opacity-transition': { duration: outline ? OUTLINE_MS : GOES_MS, delay: 0 }, 'line-opacity': outline ? 1 : 0, 'line-color': '#ffffff', 'line-width': 2 * DRAWN }, filter: inRuns(runs ?? []) }) as const
     const bright = { type: 'fill', paint: { 'fill-color': '#ffffff', 'fill-opacity': PICKED_BRIGHT, 'fill-antialias': false } } as const
     const isPicked = ['==', ['get', 'i'], selected ?? -1] as never
     const isPickedState = ['==', ['get', 'i'], selectedState ?? -1] as never
@@ -145,20 +160,20 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         styleSource: TILES,
         layers: [
           { ...outlines, id: 'fill', type: 'fill', paint: paint.fill, filter },
-          { ...states, id: 'states', type: 'line', minzoom: STATES_ZOOM, layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.5, 'line-opacity': fadeIn(0.45) }, filter },
-          { ...outlines, id: 'line', type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.8, 'line-opacity': 0.75 }, filter }
+          { id: 'states', type: 'line', 'source-layer': 'state_borders', beforeId: UNDER, minzoom: STATES_ZOOM + DRAWN_ZOOM, layout: { 'line-join': THIN_JOIN }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.5 * DRAWN, 'line-opacity': fadeIn(0.65) }, filter },
+          { id: 'line', type: 'line', 'source-layer': 'borders', beforeId: UNDER, layout: { 'line-join': THIN_JOIN }, paint: { 'line-color': MAP_INK.text, 'line-width': 0.8 * DRAWN, 'line-opacity': 0.9 }, filter }
         ]
       },
       // In the tiles too, as MapLibre Native puts the app's own shapes over every layer of the tiles', the names with them.
       {
         id: 'paper',
         styleSource: TILES,
-        layers: [{ id: 'land-paper', type: 'fill', 'source-layer': 'paper', beforeId: UNDER, paint: paint.landPaper }]
+        layers: [{ id: 'land-paper', type: 'fill', 'source-layer': 'paper', beforeId: UNDER, layout: papered, paint: paint.landPaper }]
       },
       // The land's paper again over the ice's last strip, or the pole has a pale disc on it.
-      { id: 'pole-paper', styleSource: POLE_ICE, layers: [{ id: 'pole-paper', type: 'fill', filter: ['==', ['get', 'over'], true], paint: paint.landPaper }] },
+      { id: 'pole-paper', styleSource: POLE_ICE, layers: [{ id: 'pole-paper', type: 'fill', filter: ['==', ['get', 'over'], true], layout: papered, paint: paint.landPaper }] },
       COAST,
-      { id: 'sea-paper', styleSource: TILES, layers: [{ id: 'sea-paper', type: 'fill', 'source-layer': 'paper', paint: paint.seaPaper }] },
+      { id: 'sea-paper', styleSource: TILES, layers: [{ id: 'sea-paper', type: 'fill', 'source-layer': 'paper', layout: papered, paint: paint.seaPaper }] },
       // Over the paper, which would dull it.
       {
         id: 'picked',
@@ -189,35 +204,40 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         id: 'names',
         styleSource: TILES,
         layers: [
-          // Under the countries' names, which are placed first and keep their room.
+          // Under the countries' names, which are placed first and keep their room. The tiles have them largest first, and so placed
+          // first: told to sort them, MapLibre Native draws each name by itself, over half its work in a frame.
           {
             id: 'state-names',
             type: 'symbol',
             'source-layer': 'state_names',
-            minzoom: STATES_ZOOM,
+            minzoom: STATES_ZOOM + DRAWN_ZOOM,
             filter,
-            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, ...FLAT, 'text-size': 10, 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
-            paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': 1, 'text-opacity': fadeIn(0.8) }
+            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, ...FLAT, 'text-size': 10 * DRAWN, 'text-max-width': 7, 'text-padding': 4 * DRAWN },
+            paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': DRAWN, 'text-opacity': fadeIn(0.8) }
           } as MapLayer,
           {
             id: 'names',
             type: 'symbol',
             'source-layer': 'names',
             filter,
-            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, ...FLAT, 'text-size': ['interpolate', ['linear'], ['get', 'a'], 500, 10, 60000, 12, 900000, 16], 'text-max-width': 7, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
-            paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': 1.4 }
+            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, ...FLAT, 'text-size': ['interpolate', ['linear'], ['get', 'a'], 500, 10 * DRAWN, 60000, 12 * DRAWN, 900000, 16 * DRAWN], 'text-max-width': 7, 'text-padding': 4 * DRAWN },
+            paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': 1.4 * DRAWN }
           } as MapLayer
         ]
       }
     ]
-  }, [terrain, lettering, selected, selectedState, outline, year, names, paint, canName])
+  }, [terrain, lettering, selected, selectedState, outline, year, names, paint, painting, canName])
   const glow = agedGlow(ground.glow.color, year)
   const space = useMemo(() => groundSpace({ ...ground, glow: { ...ground.glow, color: glow } }), [ground, glow])
 
   // The gesture layer is there from the first render, as useWheel looks for it only then.
   return (
     <View style={StyleSheet.absoluteFill}>
-      {style && <MapSurface mapStyle={style} camera={camera} startCamera={startCamera} sources={sources} space={space} onReady={() => setDrawn(style)} width={width} height={height} />}
+      {style && (
+        <View style={[styles.drawn, { left: (width * (1 - DRAWN)) / 2, top: (height * (1 - DRAWN)) / 2, width: width * DRAWN, height: height * DRAWN, transform: [{ scale: 1 / DRAWN }] }]}>
+          <MapSurface mapStyle={style} camera={DRAWN < 1 ? drawnAs : camera} startCamera={drawnCamera(startCamera)} sources={sources} space={space} onReady={() => setDrawn(style)} width={width * DRAWN} height={height * DRAWN} />
+        </View>
+      )}
       <Animated.View style={[StyleSheet.absoluteFill, styles.night, night]} pointerEvents='none' />
       <GestureDetector gesture={gesture}>
         <View ref={layer} style={[StyleSheet.absoluteFill, Platform.OS === 'android' && styles.cover]} />
@@ -226,4 +246,4 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
   )
 }
 
-const styles = StyleSheet.create({ cover: { backgroundColor: COVER }, night: { backgroundColor: '#000000' } })
+const styles = StyleSheet.create({ cover: { backgroundColor: COVER }, drawn: { position: 'absolute' }, night: { backgroundColor: '#000000' } })
