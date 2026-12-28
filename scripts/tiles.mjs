@@ -169,10 +169,15 @@ function handOver(entries) {
 // 'Ethiopia (1991-1993)' and 'Ethiopia (1993-)' are one name, so they keep one color.
 const undated = (name) => name.replace(/ \(\d{4}([-\u2013](\d{4})?)?\)$/, '')
 
+// Nothing is anyone's south of this. OpenHistoricalMap has two of the seven claims to Antarctica, Australia's until 1983 and France's
+// as Madagascar's, which put Australia's name on the ice and nearly doubled its size (2026-12-27).
+const ANTARCTIC = -60
+
 // Each outline with its name, dates and where its name goes.
 export function placed(joined, found, width) {
   const { lon, lat } = degrees(width)
-  const entries = joined.flatMap(({ id, polygons }) => {
+  const entries = joined.flatMap(({ id, polygons: all }) => {
+    const polygons = all.filter(([ring]) => ring.some(([, y]) => lat(y) > ANTARCTIC))
     if (polygons.length === 0) return []
     const { p } = found.get(id)
     const largest = polygons.reduce((a, b) => (Math.abs(area2(b[0])) > Math.abs(area2(a[0])) ? b : a))

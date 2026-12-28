@@ -44,6 +44,8 @@
   about two thirds of the changes have one, few before 1650. "Around" is for years with more than one. Mistakes are put right in
   `CORRECTIONS` in `scripts/reasons.mjs`, then `node scripts/build-reasons.mjs && npm run data:pack`, and best of all on
   OpenHistoricalMap itself.
+- Antarctica is no one's. OpenHistoricalMap has only some of the claims to it, as ordinary land, so `placed` in `scripts/tiles.mjs`
+  leaves out whatever lies wholly south of 60 degrees south, for the countries and the states (2026-12-28).
 - A place keeps the color it has in `data/borders.json` when that's built again, and only a new name is given one.
 - Adding OpenHistoricalMap's other levels or finer tiles, or all of Cliopatria, to the countries was measured to add a point at most.
 - The Bantu peoples and the Khoisan are on historical-basemaps' map of 1500 but not its later ones, so Africa has more on it in
