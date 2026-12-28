@@ -54,6 +54,10 @@ const NAME_FONT = ['Noto Sans Bold']
 // Lying on the globe rather than facing the screen, so the globe's own edge cuts them off as they go round it. MapLibre only looks
 // for the ones that have about three times a second, and then fades them, so they showed through from the far side.
 const FLAT = { 'text-pitch-alignment': 'map', 'text-rotation-alignment': 'viewport' } as const
+// The larger places are named first, by their size on the map in a few steps. MapLibre Native draws each step of a tile's names apart, so with
+// every size a step of its own the names were over half its work in a frame. The tiles have them largest first within a step, but
+// with no steps a small one in one tile would take the room of a large one in the next.
+const LARGEST_FIRST = ['step', ['get', 'a'], 4, 1000, 3, 8000, 2, 30000, 1, 100000, 0] as never
 // Android draws the map behind the app's window, and can leave out a part of the window with nothing over the map, so something
 // always is there, too faint to see (How Big?'s).
 const COVER = 'rgba(0, 0, 0, 0.012)'
@@ -204,15 +208,14 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
         id: 'names',
         styleSource: TILES,
         layers: [
-          // Under the countries' names, which are placed first and keep their room. The tiles have them largest first, and so placed
-          // first: told to sort them, MapLibre Native draws each name by itself, over half its work in a frame.
+          // Under the countries' names, which are placed first and keep their room.
           {
             id: 'state-names',
             type: 'symbol',
             'source-layer': 'state_names',
             minzoom: STATES_ZOOM + DRAWN_ZOOM,
             filter,
-            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, ...FLAT, 'text-size': 10 * DRAWN, 'text-max-width': 7, 'text-padding': 4 * DRAWN },
+            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'symbol-sort-key': LARGEST_FIRST, ...FLAT, 'text-size': 10 * DRAWN, 'text-max-width': 7, 'text-padding': 4 * DRAWN },
             paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': DRAWN, 'text-opacity': fadeIn(0.8) }
           } as MapLayer,
           {
@@ -220,7 +223,7 @@ export function BorderMap({ territories, year, names, ground: groundName, projec
             type: 'symbol',
             'source-layer': 'names',
             filter,
-            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, ...FLAT, 'text-size': ['interpolate', ['linear'], ['get', 'a'], 500, 10 * DRAWN, 60000, 12 * DRAWN, 900000, 16 * DRAWN], 'text-max-width': 7, 'text-padding': 4 * DRAWN },
+            layout: { visibility: names ? 'visible' : 'none', 'text-field': ['get', 'n'], 'text-font': NAME_FONT, 'symbol-sort-key': LARGEST_FIRST, ...FLAT, 'text-size': ['interpolate', ['linear'], ['get', 'a'], 500, 10 * DRAWN, 60000, 12 * DRAWN, 900000, 16 * DRAWN], 'text-max-width': 7, 'text-padding': 4 * DRAWN },
             paint: { 'text-color': MAP_INK.text, 'text-halo-color': MAP_INK.halo, 'text-halo-width': 1.4 * DRAWN }
           } as MapLayer
         ]

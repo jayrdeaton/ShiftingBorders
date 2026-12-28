@@ -151,17 +151,18 @@ Now each is looked up once and kept: there on four launches of four. The table w
 
 | What                                     | Map frames a second, 2026-12-27 | 2026-12-28 |
 | ---------------------------------------- | ------------------------------- | ---------- |
-| Spinning the globe                       | 13 to 15                        | 38         |
+| Spinning the globe                       | 13 to 15                        | 35 to 38   |
 | Spinning, zoomed in by one or two levels | 9 to 14                         | 19 to 26   |
-| Playing                                  | 5 to 6                          | 28 to 30   |
+| Playing                                  | 5 to 6                          | 25 to 30   |
 | Playing while spinning                   | 5 to 6                          | 28 to 30   |
 
 What made the difference on 2026-12-28, spinning in 1914 from 15 frames a second:
 
 - Each border is in the tiles once, with the years it's anyone's (`borders` and `state_borders`, made by `bordersOf` in
   `scripts/pack.mjs`), where both neighbors' outlines used to be drawn over each other. With plain corners in place of rounded ones
-  and no `symbol-sort-key` on the names (the tiles have them largest first already), 21. The sort made MapLibre Native draw each
-  name by itself, over half its thread's work in a frame.
+  and the names sorted by size in five steps rather than each by its own, 21. MapLibre Native draws each step of a tile's names
+  apart, and with every size a step of its own that was over half its thread's work in a frame. With no sorting at all, small places
+  near a tile's edge took the room of large ones in the next: Isle of Man for the United Kingdom.
 - The graphics chip was then the limit, 65 to 80 ms behind. The map is drawn at two pixels a point at most on Android and stretched
   to fit (`DRAWN` in `src/BorderMap.tsx`; the Stylo has 2.6), 38. Sizes and zooms on the map have to be given in its terms. In some 35
   screenshots since, one, from a trial of it, had most of the screen white. It hasn't been seen again.
