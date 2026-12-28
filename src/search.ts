@@ -1,5 +1,6 @@
 import { flagOf, type Holder, holderIn } from './facts'
 import { OTHER_NAMES } from './otherNames'
+import { finish, type Job, jobOf, type Steps } from './steps'
 import { type BorderFile, FIRST_YEAR, firstYearOf, LAST_YEAR, lastYearOf } from './territories'
 
 // Everything of one name in one place, however often its borders changed: `members` are its outlines, by their place in the file's
@@ -57,19 +58,21 @@ function spansOf(years: [number, number][]): [number, number][] {
 
 const areTogether = (a: Place, b: Place) => a.spans.some(([from, to]) => b.spans.some((other) => from <= other[1] && to >= other[0]))
 
-const known = new WeakMap<BorderFile, Place[]>()
+// How many outlines are gone through, and how many names, before a yield.
+const OUTLINES = 64
+const NAMES = 64
 
-// The places of a file, once. Those with the same facts are one, and so are others of the name nearby, but never two that are on the
+type Places = { places: Place[]; byMember: Map<number, Place> }
+
+// The places of a file. Those with the same facts are one, and so are others of the name nearby, but never two that are on the
 // map at once: there's a Punjab on each side of a border, and a San José in Uruguay and in Costa Rica.
-export function placesOf(file: BorderFile, isState: boolean): Place[] {
-  const kept = known.get(file)
-  if (kept) return kept
-  const { territories } = file
+function* gather({ territories }: BorderFile, isState: boolean): Steps<Places> {
   const byName = new Map<string, Map<string, Place>>()
-  territories.forEach((one, i) => {
+  for (const [i, one] of territories.entries()) {
+    if (i % OUTLINES === 0) yield
     const [from, to] = [firstYearOf(one), lastYearOf(one)]
     // Some come and go between two years, and are never on the map.
-    if (from > to || one.n === NAMELESS) return
+    if (from > to || one.n === NAMELESS) continue
     const parts = byName.get(one.n) ?? new Map<string, Place>()
     byName.set(one.n, parts)
     const id = one.f === undefined ? `at ${one.at}` : String(one.f)
@@ -78,10 +81,12 @@ export function placesOf(file: BorderFile, isState: boolean): Place[] {
       part.members.push(i)
       part.spans.push([from, to])
       part.km = Math.max(part.km, one.km ?? 0)
-    } else parts.set(id, { key: `${isState ? 'state' : 'country'} ${i}`, name: one.n, isState, members: [i], spans: [[from, to]], km: one.km ?? 0, words: plain(one.n) })
-  })
+    } else parts.set(id, { key: `${isState ? 'state' : 'country'} ${i}`, name: one.n, isState, members: [i], spans: [[from, to]], km: one.km ?? 0, words: parts.values().next().value?.words ?? plain(one.n) })
+  }
   const places: Place[] = []
+  let names = 0
   for (const parts of byName.values()) {
+    if (++names % NAMES === 0) yield
     const ofName: Place[] = []
     for (const part of parts.values()) {
       part.spans = spansOf(part.spans)
@@ -101,21 +106,23 @@ export function placesOf(file: BorderFile, isState: boolean): Place[] {
     }
     places.push(...ofName)
   }
-  known.set(file, places)
-  return places
+  return { places, byMember: new Map(places.flatMap((place) => place.members.map((member) => [member, place]))) }
 }
 
-const placed = new WeakMap<BorderFile, Map<number, Place>>()
+const known = new WeakMap<BorderFile, Job<Places>>()
+
+// Found once for each file.
+export function placesIn(file: BorderFile, isState: boolean): Job<Places> {
+  const kept = known.get(file)
+  if (kept) return kept
+  const job = jobOf(gather(file, isState))
+  known.set(file, job)
+  return job
+}
+export const placesOf = (file: BorderFile, isState: boolean): Place[] => finish(placesIn(file, isState)).places
 
 // The place an outline is one of. None for one with no name.
-export function placeOf(file: BorderFile, isState: boolean, index: number): Place | undefined {
-  let byMember = placed.get(file)
-  if (!byMember) {
-    byMember = new Map(placesOf(file, isState).flatMap((place) => place.members.map((member) => [member, place])))
-    placed.set(file, byMember)
-  }
-  return byMember.get(index)
-}
+export const placeOf = (file: BorderFile, isState: boolean, index: number): Place | undefined => finish(placesIn(file, isState)).byMember.get(index)
 
 // The years a spot's land changed, by who has held it: when each took it, and when the borders of the one holding it changed.
 export function changesOf(file: BorderFile, isState: boolean, history: readonly Holder[]): number[] {

@@ -158,8 +158,14 @@ Now each is looked up once and kept: there on four launches of four. The table w
 - The stars (`SpaceStars` in `@tastic/map`) froze the UI for up to 3.9 s at launch and 4.0 s on the first pick: each star layer had
   a mask the size of the screen, which Android 10 draws on the CPU. The package now leaves out the stars behind the globe instead,
   since 0.9.1. With it, the worst UI frame over four launches was 0.5 to 0.75 s, and 0.35 to 0.4 s on the pick.
-- The JavaScript is blocked for about 1.9 s soon after launch: `readyTaps` 1.5 s and `placeOf` 0.36 s.
-- A tap takes 0.5 to 0.6 s to find its place (`holdersOf`), and the first white line another 1.6 to 1.8 s of blocked JavaScript.
+- The JavaScript was blocked for about 1.9 s soon after launch, to unpack the borders and gather the places. That's now done a few
+  milliseconds at a time while nothing else is going on (`src/steps.ts`), ready about 6 s after launch, and the shore a second later.
+  A tap before then finishes what's left first, up to about a second.
+- A tap took 0.5 to 0.6 s to find its place (`holdersOf`) and now takes 11 to 36 ms: it skips the borders wholly north, south or
+  west of it, and knows which places each border is of.
+- The first white line blocked the JavaScript for another 1.6 to 1.8 s. It's now worked out in steps of 60 ms, and shows in 0.2 s
+  for Austria-Hungary and 2 s for the Russian Empire, the most work of any. While playing, a year's line is finished before the
+  latest year's is started, so for a place that big it can be some 3 s behind.
 - Spinning with one part of the map left out, from 13 to 15: borders 20, names 17, old paper 17, coast 15.
 - Memory: 688 MB after a pick, a zoom in and some playing.
 

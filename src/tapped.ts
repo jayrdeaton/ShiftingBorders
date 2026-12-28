@@ -1,5 +1,6 @@
 import { type LonLat, type MercatorBounds, mercatorX, mercatorY } from '@tastic/map/geo'
 
+import { finish, type Job, jobOf, type Steps } from './steps'
 import type { BorderFile } from './territories'
 
 // How far off a part of an outline can be and still be fitted with the rest: by the largest one's size, or in degrees for small
@@ -11,17 +12,27 @@ const SPECK = 0.005
 // How many ways out from its middle a part's furthest points are found.
 const WAYS = 16
 
-export type Lines = { x: Int32Array; y: Int32Array; starts: Uint32Array; rings: Uint8Array }
+// A file's shared borders: the points of each, how far it goes, and the territories it's a border of. `rings` has each territory's
+// borders, from its place in `ringStarts` on.
+export type Lines = { x: Int32Array; y: Int32Array; starts: Uint32Array; low: Int32Array; high: Int32Array; far: Int32Array; rings: Uint8Array; ringStarts: Uint32Array; users: Uint16Array; userStarts: Uint32Array }
 
-export function bytesOf(text: string): Uint8Array {
-  const raw = atob(text)
-  const bytes = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
+// How many characters are unpacked, and how many numbers read, before a yield.
+const PIECE = 16384
+const NUMBERS = 4096
+
+export function* bytesOf(text: string): Steps<Uint8Array> {
+  const bytes = new Uint8Array((text.length / 4) * 3 - (text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0))
+  let at = 0
+  for (let from = 0; from < text.length; from += PIECE) {
+    const raw = atob(text.slice(from, from + PIECE))
+    for (let i = 0; i < raw.length; i++) bytes[at++] = raw.charCodeAt(i)
+    yield
+  }
   return bytes
 }
 
-export function reader(bytes: Uint8Array) {
-  let at = 0
+export function reader(bytes: Uint8Array, start = 0) {
+  let at = start
   const next = () => {
     let value = 0
     let shift = 0
@@ -37,64 +48,105 @@ export function reader(bytes: Uint8Array) {
     const value = next()
     return value & 1 ? -((value + 1) >> 1) : value >> 1
   }
-  return { next, signed, byte: () => bytes[at++] }
+  return { next, signed, byte: () => bytes[at++], where: () => at }
 }
 
-function unpack({ lines, count }: BorderFile): Omit<Lines, 'rings'> {
-  const bytes = bytesOf(lines)
+function* unpack({ lines, rings: packed, count, territories }: BorderFile): Steps<Lines> {
+  const bytes = yield* bytesOf(lines)
   // Two bytes a point at the least.
   const x = new Int32Array(bytes.length / 2)
   const y = new Int32Array(bytes.length / 2)
   const starts = new Uint32Array(count + 1)
+  const [low, high, far] = [new Int32Array(count), new Int32Array(count), new Int32Array(count)]
   const { next, signed } = reader(bytes)
   let point = 0
-  for (let line = 0; line < count; line++) {
+  for (let line = 0, pause = NUMBERS; line < count; line++) {
     starts[line] = point
     const points = next()
     let [atX, atY] = [0, 0]
+    let [least, most, furthest] = [Infinity, -Infinity, -Infinity]
     for (let i = 0; i < points; i++, point++) {
       x[point] = atX += signed()
       y[point] = atY += signed()
+      if (atY < least) least = atY
+      if (atY > most) most = atY
+      if (atX > furthest) furthest = atX
     }
+    low[line] = least
+    high[line] = most
+    far[line] = furthest
+    if (point < pause) continue
+    pause = point + NUMBERS
+    yield
   }
   starts[count] = point
-  return { x: x.slice(0, point), y: y.slice(0, point), starts }
+
+  const rings = yield* bytesOf(packed)
+  const ringStarts = new Uint32Array(territories.length)
+  // The territories of each border, one border after another: how many each has, and then which.
+  const userStarts = new Uint32Array(count + 1)
+  const counting = reader(rings)
+  for (let i = 0, pause = NUMBERS; i < territories.length; i++) {
+    ringStarts[i] = counting.where()
+    let line = 0
+    for (let left = counting.next(); left > 0; left--) userStarts[(line += counting.signed()) + 1]++
+    if (counting.where() < pause) continue
+    pause = counting.where() + NUMBERS
+    yield
+  }
+  for (let line = 0; line < count; line++) userStarts[line + 1] += userStarts[line]
+  const users = new Uint16Array(userStarts[count])
+  const free = userStarts.slice()
+  const listing = reader(rings)
+  for (let i = 0, pause = NUMBERS; i < territories.length; i++) {
+    let line = 0
+    for (let left = listing.next(); left > 0; left--) users[free[(line += listing.signed())]++] = i
+    if (listing.where() < pause) continue
+    pause = listing.where() + NUMBERS
+    yield
+  }
+  return { x: x.slice(0, point), y: y.slice(0, point), starts, low, high, far, rings, ringStarts, users, userStarts }
 }
 
-const unpacked = new WeakMap<BorderFile, Lines>()
+const unpacked = new WeakMap<BorderFile, Job<Lines>>()
 
-// Unpacks a file's borders, once: about 2 MB, where every outline drawn out took hundreds.
-export function readyTaps(file: BorderFile): Lines {
+// A file's borders unpacked, once: about 7 MB, where every outline drawn out took hundreds.
+export function tapsOf(file: BorderFile): Job<Lines> {
   const kept = unpacked.get(file)
   if (kept) return kept
-  const lines = { ...unpack(file), rings: bytesOf(file.rings) }
-  unpacked.set(file, lines)
-  return lines
+  const job = jobOf(unpack(file))
+  unpacked.set(file, job)
+  return job
+}
+export const readyTaps = (file: BorderFile): Lines => finish(tapsOf(file))
+
+// The numbers of a territory's shared borders.
+export function ownLines({ rings, ringStarts }: Lines, index: number): number[] {
+  const { next, signed } = reader(rings, ringStarts[index])
+  const own: number[] = []
+  let line = 0
+  for (let left = next(); left > 0; left--) own.push((line += signed()))
+  return own
 }
 
 // Every territory that ever held a spot, by its place in the list, which goes from the largest to the smallest. A line east from
 // the spot crosses a territory's borders an odd number of times from inside it; each shared border is looked at once, for all.
 export function holdersOf(file: BorderFile, [lon, lat]: LonLat): number[] {
-  const { x, y, starts, rings } = readyTaps(file)
+  const { x, y, starts, low, high, far, users, userStarts } = readyTaps(file)
   const { scale, translate } = file.transform
   const [atX, atY] = [(lon - translate[0]) / scale[0], (lat - translate[1]) / scale[1]]
-  const odd = new Uint8Array(file.count)
+  const inside = new Uint8Array(file.territories.length)
   for (let line = 0; line < file.count; line++) {
+    // Most are north, south or west of the spot.
+    if (high[line] <= atY || low[line] > atY || far[line] <= atX) continue
+    let odd = 0
     for (let i = starts[line] + 1; i < starts[line + 1]; i++) {
-      if (y[i - 1] > atY !== y[i] > atY && atX < x[i - 1] + ((atY - y[i - 1]) / (y[i] - y[i - 1])) * (x[i] - x[i - 1])) odd[line] ^= 1
+      if (y[i - 1] > atY !== y[i] > atY && atX < x[i - 1] + ((atY - y[i - 1]) / (y[i] - y[i - 1])) * (x[i] - x[i - 1])) odd ^= 1
     }
+    if (odd) for (let i = userStarts[line]; i < userStarts[line + 1]; i++) inside[users[i]] ^= 1
   }
-  const { next, signed } = reader(rings)
   const holders: number[] = []
-  for (let i = 0; i < file.territories.length; i++) {
-    let inside = 0
-    let line = 0
-    for (let left = next(); left > 0; left--) {
-      line += signed()
-      inside ^= odd[line]
-    }
-    if (inside) holders.push(i)
-  }
+  for (let i = 0; i < inside.length; i++) if (inside[i]) holders.push(i)
   return holders
 }
 
@@ -110,10 +162,9 @@ const sizeOf = (box: Box) => (box.east - box.west) * (box.north - box.south) * s
 
 // A box for each part of an outline. Lines that meet end to end are one part.
 function partsOf(file: BorderFile, index: number): Part[] {
-  const { x, y, starts, rings } = readyTaps(file)
+  const lines = readyTaps(file)
+  const { x, y, starts } = lines
   const { scale, translate } = file.transform
-  const { next, signed } = reader(rings)
-  for (let i = 0; i < index; i++) for (let left = next(); left > 0; left--) next()
   const boxes: Part[] = []
   const lonLat = (i: number): LonLat => [x[i] * scale[0] + translate[0], y[i] * scale[1] + translate[1]]
   const into: number[] = []
@@ -122,9 +173,7 @@ function partsOf(file: BorderFile, index: number): Part[] {
     while (into[part] !== part) part = into[part]
     return part
   }
-  let line = 0
-  for (let left = next(); left > 0; left--) {
-    line += signed()
+  for (const line of ownLines(lines, index)) {
     const [first, last] = [starts[line], starts[line + 1] - 1]
     let [west, east, south, north] = [first, first, first, first]
     for (let i = first + 1; i <= last; i++) {

@@ -1,5 +1,6 @@
 import { loadShoreFile } from './loadFile'
-import { bytesOf, reader, readyTaps } from './tapped'
+import { type Job, jobOf, type Steps } from './steps'
+import { bytesOf, ownLines, reader, readyTaps } from './tapped'
 import type { BorderFile } from './territories'
 
 // The world's shore in short pieces (scripts/build-shore.mjs): the middle of each, in parts of a degree, and the way inland from it,
@@ -26,39 +27,48 @@ const ROWS = 50
 const OFF_ISLAND = 10
 // How far off the shore is looked for, in degrees.
 const FAR = 6
+// How many pieces of the shore are gone through before a yield, and how many stretches of a border.
+const PIECES = 1024
+const STRETCHES = 32
 
 type Shore = { x: Float32Array; y: Float32Array; east: Float32Array; north: Float32Array; small: Uint8Array; starts: Uint32Array; order: Uint32Array; far: Map<number, number> }
 
 const cellOf = (lon: number, lat: number) => Math.min(179, Math.max(0, Math.floor(lat + 90))) * 360 + ((Math.floor(lon + 180) + 720) % 360)
 
-function unpack({ count, grid, middles }: ShoreFile): Shore {
-  const bytes = bytesOf(middles)
+function* unpack({ count, grid, middles }: ShoreFile): Steps<Shore> {
+  const bytes = yield* bytesOf(middles)
   const { signed, byte } = reader(bytes)
   const [x, y, east, north] = [new Float32Array(count), new Float32Array(count), new Float32Array(count), new Float32Array(count)]
   const small = new Uint8Array(count)
   // The pieces in each square degree, one after another.
   const starts = new Uint32Array(360 * 180 + 1)
+  // Every way inland there is.
+  const turns = Array.from({ length: 128 }, (_, way) => (way / 64) * Math.PI)
+  const [cos, sin] = [turns.map(Math.cos), turns.map(Math.sin)]
   let [atX, atY] = [0, 0]
   for (let i = 0; i < count; i++) {
     x[i] = (atX += signed()) / grid
     y[i] = (atY += signed()) / grid
     const way = byte()
     small[i] = way >> 7
-    const turn = ((way & 127) / 64) * Math.PI
-    east[i] = Math.cos(turn)
-    north[i] = Math.sin(turn)
+    east[i] = cos[way & 127]
+    north[i] = sin[way & 127]
     starts[cellOf(x[i], y[i]) + 1]++
+    if (i % PIECES === 0) yield
   }
   for (let i = 1; i < starts.length; i++) starts[i] += starts[i - 1]
   const next = starts.slice()
   const order = new Uint32Array(count)
-  for (let i = 0; i < count; i++) order[next[cellOf(x[i], y[i])]++] = i
+  for (let i = 0; i < count; i++) {
+    order[next[cellOf(x[i], y[i])]++] = i
+    if (i % PIECES === 0) yield
+  }
   return { x, y, east, north, small, starts, order, far: new Map() }
 }
 
-let shore: Promise<Shore> | undefined
-// Read and unpacked once.
-export const loadShore = () => (shore ??= loadShoreFile().then(unpack))
+let shore: Promise<Job<Shore>> | undefined
+// Read once, to be unpacked.
+export const loadShore = () => (shore ??= loadShoreFile().then((file) => jobOf(unpack(file))))
 
 const shrinkAt = (lat: number) => Math.max(0.05, Math.cos((lat * Math.PI) / 180))
 
@@ -87,7 +97,7 @@ function fromShore({ x, y, east, north, small, starts, order, far }: Shore, lon:
           else if (dx < -180) dx += 360
           dx *= shrink
           const dy = lat - y[i]
-          const away = Math.hypot(dx, dy) * KM
+          const away = Math.sqrt(dx * dx + dy * dy) * KM
           if (away < nearest) {
             nearest = away
             side = dx * east[i] + dy * north[i] < 0 || (small[i] && away > OFF_ISLAND) ? -1 : 1
@@ -124,32 +134,20 @@ function insideOf(file: BorderFile, arcs: readonly number[]) {
       }
     }
   }
+  for (const crossings of rows.values()) crossings.sort((a, b) => a - b)
+  // Inside if there's an odd number of them east of it.
   const holds = (lon: number, lat: number) => {
-    let inside = false
-    for (const at of rows.get(Math.floor(lat * ROWS)) ?? []) if (at > lon) inside = !inside
-    return inside
+    const crossings = rows.get(Math.floor(lat * ROWS))
+    if (!crossings) return false
+    let [from, to] = [0, crossings.length]
+    while (from < to) {
+      const middle = (from + to) >> 1
+      if (crossings[middle] > lon) to = middle
+      else from = middle + 1
+    }
+    return (crossings.length - from) % 2 === 1
   }
   return { west, east, south, north, holds }
-}
-
-// The shared borders of a place, and for each how many of the places shown it's in.
-function sharedOf(file: BorderFile, index: number, shown: readonly number[]) {
-  const { rings } = readyTaps(file)
-  const { next, signed } = reader(rings)
-  const isShown = new Set(shown)
-  const uses = new Uint8Array(file.count)
-  const own: number[] = []
-  for (let i = 0; i < file.territories.length; i++) {
-    const isOne = i === index
-    const counts = isOne || isShown.has(i)
-    let line = 0
-    for (let left = next(); left > 0; left--) {
-      line += signed()
-      if (isOne) own.push(line)
-      if (counts) uses[line]++
-    }
-  }
-  return { own, uses }
 }
 
 const add = (runs: Runs, i: number) => {
@@ -170,31 +168,54 @@ function firstsOf(file: BorderFile): Uint32Array {
 }
 
 // The place's own shore, which doesn't change with the years.
-function shoreOf(shore: Shore, file: BorderFile, own: readonly number[]): Runs {
+function* shoreOf(shore: Shore, file: BorderFile, own: readonly number[]): Steps<Runs> {
   const { west, east, south, north, holds } = insideOf(file, own)
-  const runs: Runs = []
+  yield
   const room = 0.1
-  for (let i = 0; i < shore.x.length; i++) {
-    const [lon, lat] = [shore.x[i], shore.y[i]]
-    if (lat < south - room || lat > north + room) continue
-    const shrink = shrinkAt(lat)
-    if (lon < west - room / shrink || lon > east + room / shrink) continue
-    if (INLAND.some((km) => holds(lon + (shore.east[i] * km) / KM / shrink, lat + (shore.north[i] * km) / KM))) add(runs, i)
+  const isOwn = new Uint8Array(shore.x.length)
+  let seen = 0
+  const [from, to] = [Math.max(0, Math.floor(south - room + 90)), Math.min(179, Math.floor(north + room + 90))]
+  for (let row = from; row <= to; row++) {
+    // The room's widest in the row, and all the way round for a place by the 180th meridian.
+    const wide = room / Math.min(shrinkAt(row - 90), shrinkAt(row - 89))
+    const [first, last] = west - wide < -179 || east + wide > 179 ? [0, 359] : [Math.floor(west - wide + 180), Math.floor(east + wide + 180)]
+    for (let at = shore.starts[row * 360 + first]; at < shore.starts[row * 360 + last + 1]; at++) {
+      if (++seen % PIECES === 0) yield
+      const i = shore.order[at]
+      const [lon, lat] = [shore.x[i], shore.y[i]]
+      if (lat < south - room || lat > north + room) continue
+      const shrink = shrinkAt(lat)
+      if (lon < west - room / shrink || lon > east + room / shrink) continue
+      for (let at = 0; at < INLAND.length && !isOwn[i]; at++) if (holds(lon + (shore.east[i] * INLAND[at]) / KM / shrink, lat + (shore.north[i] * INLAND[at]) / KM)) isOwn[i] = 1
+    }
   }
+  const runs: Runs = []
+  for (let i = 0; i < isOwn.length; i++) if (isOwn[i]) add(runs, i)
   return runs
 }
 
 const kept = new WeakMap<BorderFile, { index: number; shore: Runs; off: Map<number, number> }>()
 
-export function outlineOf(shore: Shore, file: BorderFile, index: number, shown: readonly number[]): Outline {
-  const { own, uses } = sharedOf(file, index, shown)
+export function* outlineOf(shore: Shore, file: BorderFile, index: number, shown: readonly number[]): Steps<Outline> {
+  const lines = readyTaps(file)
+  const own = ownLines(lines, index)
   const last = kept.get(file)
-  const one = last?.index === index ? last : { index, shore: shoreOf(shore, file, own), off: new Map<number, number>() }
+  const one = last?.index === index ? last : { index, shore: yield* shoreOf(shore, file, own), off: new Map<number, number>() }
   kept.set(file, one)
-  const { x, y, starts } = readyTaps(file)
+  // How many of the places shown a border is in, with this one.
+  const counts = new Uint8Array(file.territories.length)
+  for (const i of shown) counts[i] = 1
+  counts[index] = 1
+  const isShared = (arc: number) => {
+    let uses = 0
+    for (let i = lines.userStarts[arc]; i < lines.userStarts[arc + 1]; i++) uses += counts[lines.users[i]]
+    return uses > 1
+  }
+  const { x, y, starts } = lines
   const { scale, translate } = file.transform
   const first = firstsOf(file)
   const [inland, coastal]: Runs[] = [[], []]
+  let found = 0
   for (const arc of [...new Set(own)].sort((a, b) => a - b)) {
     for (let i = first[arc]; i < first[arc + 1]; i++) {
       let off = one.off.get(i)
@@ -204,9 +225,10 @@ export function outlineOf(shore: Shore, file: BorderFile, index: number, shown: 
         const [a, b] = [Math.floor(middle), Math.ceil(middle)]
         off = fromShore(shore, ((x[a] + x[b]) / 2) * scale[0] + translate[0], ((y[a] + y[b]) / 2) * scale[1] + translate[1])
         one.off.set(i, off)
+        if (++found % STRETCHES === 0) yield
       }
       if (off > COASTAL) add(inland, i)
-      else if (off > ROUGH || (off > -COASTAL && uses[arc] > 1)) add(coastal, i)
+      else if (off > ROUGH || (off > -COASTAL && isShared(arc))) add(coastal, i)
     }
   }
   return { shore: one.shore, inland, coastal }

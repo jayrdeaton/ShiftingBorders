@@ -14,10 +14,12 @@ import { Providers } from './Providers'
 import { reasonsOf } from './reasons'
 import type { PlaySpeed } from './redux/settingsSlice'
 import type { RootState } from './redux/store'
-import { changesOf, type Found, type Place, placeOf } from './search'
+import { changesOf, type Found, type Place, placesIn } from './search'
 import { SearchPanel } from './SearchPanel'
 import { SettingsDialog } from './SettingsDialog'
-import { extentOf, holdersOf, readyTaps } from './tapped'
+import { loadShore } from './shoreline'
+import { quietly } from './steps'
+import { extentOf, holdersOf, tapsOf } from './tapped'
 import { type BorderFile, changesByYear, FIRST_YEAR, isOn, LAST_YEAR, loadBorders, loadStates } from './territories'
 import { Timeline } from './Timeline'
 import type { Fit } from './useCamera'
@@ -85,15 +87,24 @@ function Home() {
   useEffect(() => {
     loadBorders().then(setFile, (reason: Error) => setError(reason.message))
   }, [])
-  // The borders are unpacked for the first tap once the app has settled.
+  // What a tap needs is made ready once the app has settled, a little at a time. The web's shore is a file to fetch, so there it waits
+  // for the first tap.
   useEffect(() => {
     if (!file) return
     const timer = setTimeout(() => {
-      readyTaps(file)
-      placeOf(file, false, 0)
+      quietly(tapsOf(file))
+        .then(() => quietly(placesIn(file, false)))
+        .then(() => (Platform.OS === 'web' ? undefined : loadShore().then(quietly)))
+        .catch(() => {})
     }, 1500)
     return () => clearTimeout(timer)
   }, [file])
+  useEffect(() => {
+    if (!stateFile) return
+    quietly(tapsOf(stateFile))
+      .then(() => quietly(placesIn(stateFile, true)))
+      .catch(() => {})
+  }, [stateFile])
 
   useEffect(() => {
     if (!playing) return
