@@ -14,6 +14,7 @@ import { PersistGate } from 'redux-persist/integration/react'
 
 import { settingsActions } from './redux/settingsSlice'
 import { persistor, type RootState, store } from './redux/store'
+import { WindowSafeArea } from './WindowSafeArea'
 
 type Props = { children: ReactNode }
 
@@ -54,19 +55,21 @@ export function Providers({ children }: Props) {
       {/* Over black space in both modes. On iOS app.json has it light from the start too. */}
       <StatusBar barStyle='light-content' />
       <SafeAreaProvider>
-        <ReduxProvider store={store}>
-          <PersistGate persistor={persistor}>
-            <Theme>
-              <Feedback>
-                <ToastProvider pressable={Pressable} paper={RNPaper}>
-                  {children}
-                  <Updates />
-                  <Toaster position='top' limit={1} historyButton={null} clearButton={null} historyModal={null} />
-                </ToastProvider>
-              </Feedback>
-            </Theme>
-          </PersistGate>
-        </ReduxProvider>
+        <WindowSafeArea>
+          <ReduxProvider store={store}>
+            <PersistGate persistor={persistor}>
+              <Theme>
+                <Feedback>
+                  <ToastProvider pressable={Pressable} paper={RNPaper}>
+                    {children}
+                    <Updates />
+                    <Toaster position='top' limit={1} historyButton={null} clearButton={null} historyModal={null} />
+                  </ToastProvider>
+                </Feedback>
+              </Theme>
+            </PersistGate>
+          </ReduxProvider>
+        </WindowSafeArea>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   )
