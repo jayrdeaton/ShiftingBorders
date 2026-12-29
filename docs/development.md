@@ -174,6 +174,9 @@ What made the difference on 2026-12-28, spinning in 1914 from 15 frames a second
 - The stars (`SpaceStars` in `@tastic/map`) froze the UI for up to 3.9 s at launch and 4.0 s on the first pick: each star layer had
   a mask the size of the screen, which Android 10 draws on the CPU. The package now leaves out the stars behind the globe instead,
   since 0.9.1. With it, the worst UI frame over four launches was 0.5 to 0.75 s, and 0.35 to 0.4 s on the pick.
+  Since 0.9.4 (2026-12-29) the map itself paints them, once, behind the globe, so they no longer fade out while it moves. Not
+  measured here yet. That's native code too, and the fingerprint doesn't change with it: an update sent over the air to an
+  Android build made before it is taken, and has no stars.
 - The JavaScript was blocked for about 1.9 s soon after launch, to unpack the borders and gather the places. That's now done a few
   milliseconds at a time while nothing else is going on (`src/steps.ts`), ready about 6 s after launch, and the shore a second later.
   A tap before then finishes what's left first, up to about a second.

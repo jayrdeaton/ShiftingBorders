@@ -34,7 +34,7 @@
     "@tastic/core": "^0.19.1",
     "@tastic/edge-guard": "^0.2.1",
     "@tastic/hud": "^0.53.0",
-    "@tastic/map": "^0.9.3",
+    "@tastic/map": "^0.9.4",
     "expo": "~58.1.5",
     "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
