@@ -1,10 +1,10 @@
-import { ColorPicker, resolveSeedColor, useThemeSettings } from '@rific/auto-paper'
+import { ColorPicker, resolveSeedColor, useAutoPaperTheme, useThemeSettings } from '@rific/auto-paper'
 import { Button, SegmentedButtons, TouchableRipple } from '@rific/feedback-press'
 import { useToast } from '@rific/toaster'
 import { BaseSettingsDialog, useLettering } from '@tastic/hud/chrome'
 import type { GroundName } from '@tastic/map'
 import type { ReactNode } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { Linking, StatusBar, StyleSheet, View } from 'react-native'
 import { Icon, Text, useTheme } from 'react-native-paper'
 import { useDispatch, useSelector } from 'react-redux'
 
@@ -137,6 +137,7 @@ export function SettingsDialog({ visible, onDismiss, shown }: { visible: boolean
   const dispatch = useDispatch()
   const { error } = useToast()
   const { settings: theme, set } = useThemeSettings()
+  const { dark } = useAutoPaperTheme()
   // Closed first, as the message would be behind it. The dialog's own parts can't show one: they're drawn outside the toasts' provider.
   const report = (by: ReportBy) => {
     onDismiss()
@@ -144,7 +145,9 @@ export function SettingsDialog({ visible, onDismiss, shown }: { visible: boolean
   }
   const { areaUnit, mapColor, mapView, names, playSpeed } = useSelector((state: RootState) => state.settings)
   return (
-    <BaseSettingsDialog visible={visible} onDismiss={onDismiss} version={release.otaVersion} hideSound onUpdateError={(message) => error('Update check failed', message)}>
+    <BaseSettingsDialog presentation='page' visible={visible} onDismiss={onDismiss} version={release.otaVersion} hideSound onUpdateError={(message) => error('Update check failed', message)}>
+      {/* The page is on the theme's surface, not over the black space Providers has the status bar light for */}
+      {visible && <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />}
       <View style={styles.sections}>
         <View style={styles.color}>
           <SectionTitle>Color</SectionTitle>
