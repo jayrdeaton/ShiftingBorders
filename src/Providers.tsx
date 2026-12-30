@@ -1,8 +1,8 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { Provider as ThemeProvider, themeActions, type ThemeSettings } from '@rific/auto-paper'
 import { FeedbackPressProvider, type HapticSettings, Pressable, useFeedbackBridgeProps } from '@rific/feedback-press'
-import { Toaster, ToastProvider, useToast } from '@rific/toaster'
-import { UpdateDialog } from '@tastic/hud/chrome'
+import { Toaster, ToastProvider } from '@rific/toaster'
+import { UpdateToast } from '@tastic/hud/chrome'
 import { useFonts } from 'expo-font'
 import { type ReactNode, useCallback, useMemo } from 'react'
 import { StatusBar, StyleSheet } from 'react-native'
@@ -43,11 +43,6 @@ function Feedback({ children }: Props) {
   )
 }
 
-function Updates() {
-  const { error } = useToast()
-  return <UpdateDialog onError={error} />
-}
-
 // As How Big? has them, so the drawer, the settings and the update prompt are the same.
 export function Providers({ children }: Props) {
   return (
@@ -62,7 +57,7 @@ export function Providers({ children }: Props) {
                 <Feedback>
                   <ToastProvider pressable={Pressable} paper={RNPaper}>
                     {children}
-                    <Updates />
+                    <UpdateToast />
                     <Toaster position='top' limit={1} historyButton={null} clearButton={null} historyModal={null} />
                   </ToastProvider>
                 </Feedback>
