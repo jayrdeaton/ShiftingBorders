@@ -52,7 +52,8 @@
         }
       ],
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      "./plugins/withOptionalFeatures"
     ],
     "web": {
       "bundler": "metro",

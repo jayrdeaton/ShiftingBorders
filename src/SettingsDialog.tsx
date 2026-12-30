@@ -44,6 +44,8 @@ const CREDITS: { title: string; links: [string, string][] }[] = [
   { title: 'App', links: [['Full credits and code (GPL-3.0)', 'https://github.com/jayrdeaton/ShiftingBorders/blob/main/CREDITS.md']] }
 ]
 
+const LINKS = { privacy: 'https://shiftingborders.vercel.app/privacy' }
+
 // Icons alone, as the Appearance row has: "Normal" doesn't fit beside one on a phone. Screen readers get the words.
 const SPEEDS = [
   { value: 'slow', icon: 'tortoise', accessibilityLabel: 'Slow' },
@@ -145,7 +147,7 @@ export function SettingsDialog({ visible, onDismiss, shown }: { visible: boolean
   }
   const { areaUnit, mapColor, mapView, names, playSpeed } = useSelector((state: RootState) => state.settings)
   return (
-    <BaseSettingsDialog presentation='page' visible={visible} onDismiss={onDismiss} version={release.otaVersion} hideSound onUpdateError={(message) => error('Update check failed', message)}>
+    <BaseSettingsDialog presentation='page' links={LINKS} visible={visible} onDismiss={onDismiss} version={release.otaVersion} hideSound onUpdateError={(message) => error('Update check failed', message)}>
       {/* The page is on the theme's surface, not over the black space Providers has the status bar light for */}
       {visible && <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />}
       <View style={styles.sections}>

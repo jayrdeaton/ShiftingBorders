@@ -196,7 +196,7 @@ needs `npx expo prebuild` and a new build.
 
 ## Builds and updates
 
-EAS project `@jayrdeaton/shifting-borders`, set up as How Big?'s is, for iOS and Android. No Android build has been made there yet. `jrd ship build development` builds on this
+EAS project `@jayrdeaton/shifting-borders`, set up as How Big?'s is, for iOS and Android. `jrd ship build development` builds on this
 Mac for a registered iPhone and saves the `.ipa` to `~/Downloads/Builds`; `preview` and `production` build in the EAS cloud.
 `jrd ship update <profile>` publishes an over-the-air update, which reaches only builds with the same native fingerprint.
 `npm run verify` (lint and typecheck; there are no tests yet) runs first each time.
@@ -212,7 +212,9 @@ npx vercel@latest deploy --prebuilt --prod --yes --scope infinite-token
 
 `public/index.html` has the page's title, description and link preview (`public/preview.jpg`).
 
-## Before a release
+## The stores
 
-- For the App Store and TestFlight, ask historical-basemaps' author to allow it. Apple's terms add limits the GPL doesn't, and
-  only the author can make an exception for that data.
+[`store/google-play.md`](../store/google-play.md) has Google Play's listing, answers and steps, and [`store/README.md`](../store/README.md)
+TestFlight's. The App Store waits for historical-basemaps' author to allow it: Apple's terms add limits the GPL doesn't, and only the
+author can make an exception for that data. `public/privacy.html` is the privacy policy, at `/privacy` on the website. Keep it true when
+something new leaves the device.

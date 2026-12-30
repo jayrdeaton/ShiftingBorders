@@ -1,0 +1,16 @@
+{
+  "font": "screenshots/Roboto.ttf",
+  "out": "screenshots",
+  "raw": "screenshots/raw",
+  "devices": ["android"],
+  "background": ["#123a63", "#000000"],
+  "shots": [
+    { "name": "01-1914", "title": "Watch Borders Change", "sub": "Year by year, from 1500 to today", "alt": "A globe turned to Europe and Africa in 1914, each empire and state in its own color, over a timeline with a Play button" },
+    { "name": "02-place", "title": "Tap Any Place", "sub": "Who held it, and what it was like", "alt": "Austria-Hungary picked in 1914, outlined in white, with its flag, size, people, capital and ruler below the globe" },
+    { "name": "03-1500", "title": "Go Back to 1500", "sub": "The map ages with the years", "alt": "The globe in 1500, in faded colors on old brown paper, with the Holy Roman Empire's states and North Africa's dynasties" },
+    { "name": "04-history", "title": "Everyone Who Held a Spot", "sub": "And why the borders moved", "alt": "The History tab: a list of everyone who has held one spot since 1500, with years and reasons such as treaties" },
+    { "name": "05-states", "title": "Zoom In for the States", "sub": "They have histories of their own", "alt": "The United States in the 1800s up close, its states and territories drawn inside it, with one picked" },
+    { "name": "06-search", "title": "Find It by Any Name", "sub": "Siam and the USSR work too", "alt": "The search page with Siam typed, and matching countries and their years listed below" },
+    { "name": "07-flat", "title": "A Globe or a Flat Map", "sub": "In vivid or muted color", "alt": "The whole world on a flat map in 1990, with the Soviet Union across the top" }
+  ]
+}
