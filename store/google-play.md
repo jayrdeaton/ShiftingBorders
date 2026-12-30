@@ -10,8 +10,8 @@ The map author's permission (issue 115 on historical-basemaps) is for Apple's st
 
 1. **Put the privacy policy live:** done 2026-12-29, at https://shiftingborders.vercel.app/privacy.
 2. **Release:** done 2026-12-29, 1.4.4, the first with the policy link, the full-page Settings and `plugins/withOptionalFeatures.js`. The same number goes to TestFlight.
-3. **Create the app** (Play Console, Create app): `Shifting Borders`, English (United States), **App** (not Game), **Free** (it can't be made paid later), and the declarations. Paste the package name, don't type it: Play ties it to the app for good.
-4. **Fill in App content**, the **store listing** and **store settings** (all below).
+3. **Create the app:** done 2026-12-29, [in Play Console](https://play.google.com/console/u/0/developers/7924039817925838495/app/4975287444652415163/app-dashboard): `Shifting Borders`, `com.infinitetoken.ShiftingBorders`, English (United States), App, Free. Automatic protection is off, as the app is GPL-3.0.
+4. **App content, store listing and store settings:** done 2026-12-29 (all below), but for the phone screenshots (step 7). The countries and the internal testers are set too. Nothing has been sent for review.
 5. **Build:** `jrd ship build production`. The first Android production build uses the upload key EAS already has from the 1.4.3 build.
 6. **Upload the first bundle by hand:** Google's API can't make an app's first release. Start with Testing, Internal testing, for the "Testers" list (Jay alone), and try it on the Stylo: the globe there on the second launch, stars, playing while spinning, a pick and its three tabs, search, Settings and its Privacy Policy row, Back.
 7. **Screenshots:** taken from that bundle (Graphics, below) and added to the store listing. Play won't send an app for review without at least two.
@@ -84,25 +84,36 @@ Shifting Borders is open source (GPL-3.0): https://github.com/jayrdeaton/Shiftin
 ## Store settings
 
 - **App category:** Education.
-- **Tags:** up to five from Play's list, picked in the console (Books & reference and Maps & navigation, as How Big? has; Play has no geography or history tag that we've seen).
+- **Tags:** Education, Encyclopedia, Books & reference, Maps & navigation. Play has no geography or history tag.
 - **Contact details:** email support@infinitetoken.com, website https://shiftingborders.vercel.app, no phone.
-- **Countries and regions:** every one Play offers.
+- **Countries and regions:** every one Play offers, 178 with "Rest of World" (Production, Countries / regions).
+- **Internal testing:** the account's "Testers" list (Jay alone).
 
 ## App content
 
 - **Privacy policy:** https://shiftingborders.vercel.app/privacy (`public/privacy.html`).
 - **App access:** all functionality is available without special access.
 - **Ads:** no.
-- **Content rating** (IARC): category Reference, News, or Educational. No violence, fear, sexuality, language, controlled substances, crude humor or gambling. Users don't interact or share content, no location is shared, nothing is sold, and there's no unrestricted internet access. The short histories mention wars, in an encyclopedia's words.
-  - **Nazi symbols or propaganda unconstitutional in Germany:** no. The three flags with a swastika were left out on 2026-12-29 (Jay; `LEFT_OUT` in `scripts/build-flags.mjs`), as Google's policy says even educational apps with Nazi content "may be blocked in certain countries". The names, borders, rulers and histories of those years are still there, as an encyclopedia has them. A new flag from those years has to be looked at before it ships.
-  - **Eroding the Republic of Korea's national identity or distorting its history, advocating terrorism, realistic crimes:** no to each, with Jay's yes first.
-- **Trader status:** the account is declared a trader. Play may ask for the app's terms of service: it has none, and its license is GPL-3.0.
-- **Target audience:** 13 to 15, 16 to 17, and 18 and over (the fleet's), outside the Families policy. Could the listing unintentionally appeal to children: no.
+- **Content rating** (IARC): submitted 2026-12-29 with these answers (Jay). Contact: Jay's Infinite Token email. Category: All Other App Types.
+  - **Ratings:** ESRB Everyone 10+ (North America), PEGI 3 (Europe), USK 6 (Germany), All ages (Brazil), 3+ in Russia, South Korea and the rest of the world. Submit a new one if the app's text or features change these answers.
+  - **Why it isn't "no violence":** the form asks about references to violence, not only pictures of it. Of the 12,123 short histories in the app, 778 mention a war and about 35 a genocide, massacre or torture (counted 2026-12-29).
+  - **Violence:** yes, against humans, realistic, only **referred to**, never shown. No blood or gore. A realistic or historical war setting: yes. Innocent or defenseless people seriously hurt or killed: yes, without penalties (it's a history, not a game).
+  - **No to:** fear, fierce sounds or dark overtones, sexuality, gambling, crude humor, sharing content, sharing location, age-restricted products, digital goods, cash rewards or crypto, a browser or search engine.
+  - **Controlled substances:** yes, as the form asks about any reference: a few histories mention wine, tobacco, the Opium War or drug cartels in passing. Drugs, alcohol and tobacco, each **Reference** only, alcohol and tobacco **rarely**.
+  - **Offensive language:** no. One history quotes Pennsylvania's 1681 charter on "the savage Natives".
+  - **Online content:** no. The histories ship in the app, and links open in the browser.
+  - **A news or educational product:** yes.
+  - **Nazi symbols or propaganda unconstitutional in Germany** (not asked in this category's form): no. The three flags with a swastika were left out on 2026-12-29 (Jay; `LEFT_OUT` in `scripts/build-flags.mjs`), as Google's policy says even educational apps with Nazi content "may be blocked in certain countries". The names, borders, rulers and histories of those years are still there, as an encyclopedia has them. A new flag from those years has to be looked at before it ships.
+  - **Eroding the Republic of Korea's national identity or distorting its history, advocating terrorism, realistic crimes** (not asked either): no to each (Jay, 2026-12-29).
+- **Trader status:** the account is declared a trader. The optional link to the app's terms of service is blank: it has none, and its license is GPL-3.0.
+- **Target audience:** 13 to 15, 16 to 17, and 18 and over (the fleet's), outside the Families policy. Play didn't ask whether the listing could appeal to children.
 - **News, government, financial features, health:** no, no, none, none.
 - **Advertising ID:** not used.
-- **AI asset declaration:** left blank on AtlasTastic (Jay, 2026-12-28). Ask again here.
+- **AI asset declaration:** left blank, as on AtlasTastic (Jay, 2026-12-28). The listing saved without it.
 
 ## Data safety
+
+Saved 2026-12-29 with these answers.
 
 | Data type | Collected or shared | Required | Purposes | Why |
 | --- | --- | --- | --- | --- |
@@ -111,6 +122,6 @@ Shifting Borders is open source (GPL-3.0): https://github.com/jayrdeaton/Shiftin
 
 - **Does the app collect or share user data?** Yes (the two above).
 - **Encrypted in transit?** Yes (HTTPS).
-- **Can users request deletion?** No: there are no accounts, and nothing ties the ID to a person.
+- **Can users request deletion?** Left blank, as the question is optional. The answer would be No: there are no accounts, and nothing ties the ID to a person.
 - **Location:** not collected. OpenFreeMap sees the area of the map being drawn, never where the person is.
 - **Mistake reports:** not declared. They open GitHub or the person's own mail app, and only they can send them.
