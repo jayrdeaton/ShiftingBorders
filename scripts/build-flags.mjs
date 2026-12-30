@@ -173,6 +173,10 @@ const fetchNext = async () => {
 }
 await Promise.all([fetchNext(), fetchNext(), fetchNext()])
 
+// Not shown, for the swastika on them (Jay, 2026-12-29): some countries ban it, and Google Play may block an app there even when it's
+// for history. The drawer has no flag in those years, as for anyone whose flag isn't known, and no other one takes their place.
+const LEFT_OUT = new Set(['Flag of Germany (1935\u20131945).svg', 'Flag of the NSDAP (1920\u20131945).svg', 'War ensign of Germany (1938\u20131945).svg'])
+
 // The years in a picture's own name, such as "Flag of Suriname (1959-1975).svg".
 function yearsIn(file) {
   const [from, to] = [...file.matchAll(/(?<!\d)(1[0-9]\d\d|20[0-2]\d)(?!\d)/g)].map(([year]) => Number(year))
@@ -223,7 +227,7 @@ for (const [id, { began, ended }] of Object.entries(facts)) {
   const from = Math.max(...dated.map(({ to }) => to ?? Infinity), known ?? (dated.length ? -Infinity : guess))
   const list = [...dated, ...named, ...(one && from < Infinity ? [{ file: one.file, from: from === -Infinity ? null : from, to: null }] : [])]
   const kept = list.flatMap(({ file, from, to }) => {
-    if (!free.includes(file) || !existsSync(`${pathOf(file)}.webp`)) return []
+    if (LEFT_OUT.has(file) || !free.includes(file) || !existsSync(`${pathOf(file)}.webp`)) return []
     if (!indexOf.has(file)) {
       indexOf.set(file, images.push(readFileSync(`${pathOf(file)}.webp`).toString('base64')) - 1)
       credits.push(creditOf(file))

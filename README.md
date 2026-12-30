@@ -15,7 +15,7 @@ and disappear. One React Native codebase, for iPhone, iPad, Android and the web.
 - **Tap a place** and the drawer opens with who held it that year, in three tabs: stats (its size, people, capital, ruler,
   government, languages and money, as far as they're known), its short history from Wikipedia, and everyone who has held that spot
   since 1500.
-- **Zoom in** and states and provinces appear inside the countries that have them: 5,142 more dated outlines. Tap one for its own
+- **Zoom in** and states and provinces appear inside the countries that have them: 5,140 more dated outlines. Tap one for its own
   facts, with its country a tap away.
 - **Search** for any country, people, state or province by name, whatever year it's from, or by a common short or other one, such
   as USSR or Siam. The globe turns to it, and the timeline moves to the closest year it was on the map.
@@ -86,6 +86,8 @@ Where it falls short:
 - Outlines are good to about 5 km, so they look rough zoomed in.
 - Wikidata knows some states far better than others, and few of its facts are dated. A flag with no date is shown
   from when it was adopted if that's known, and else only from 1950, or in the last hundred years of a state that has ended.
+- Nazi Germany's flags are left out, as some countries ban them. The drawer shows none for it from 1936
+  to 1945, nor for the places that flew them.
 - Old borders were often vague or disputed. Each of these is one source's reading.
 
 `npm run data:build` makes all of it again from the sources. The first time takes several minutes, mostly waiting for Wikidata.
