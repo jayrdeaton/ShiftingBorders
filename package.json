@@ -1,6 +1,6 @@
 {
   "name": "shifting-borders",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "private": true,
   "description": "An interactive globe of the world's borders from 1500 to today",
   "license": "GPL-3.0-only",
