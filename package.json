@@ -27,7 +27,7 @@
     "@rific/auto-paper": "^0.19.3",
     "@rific/core": "^0.5.2",
     "@rific/drawer": "^0.12.0",
-    "@rific/feedback-press": "^0.15.1",
+    "@rific/feedback-press": "^0.16.0",
     "@rific/gestures": "^0.1.6",
     "@rific/toaster": "^0.14.1",
     "@rific/updater": "^0.9.4",

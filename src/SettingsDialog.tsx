@@ -1,11 +1,11 @@
 import { ColorPicker, resolveSeedColor, useAutoPaperTheme, useThemeSettings } from '@rific/auto-paper'
-import { Button, SegmentedButtons, TouchableRipple } from '@rific/feedback-press'
+import { Button, SegmentedButtons, SettingsSection, SettingsToggle } from '@rific/feedback-press'
 import { useToast } from '@rific/toaster'
 import { BaseSettingsDialog, useLettering } from '@tastic/hud/chrome'
 import type { GroundName } from '@tastic/map'
 import type { ReactNode } from 'react'
 import { Linking, StatusBar, StyleSheet, View } from 'react-native'
-import { Icon, Text, useTheme } from 'react-native-paper'
+import { Text, useTheme } from 'react-native-paper'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { release } from './constants/release'
@@ -53,42 +53,13 @@ const SPEEDS = [
   { value: 'fast', icon: 'rabbit', accessibilityLabel: 'Fast' }
 ]
 
-function SectionTitle({ children }: { children: string }) {
-  const { colors } = useTheme()
+// Headed in the sheet's own lettering
+function Section({ title, children }: { title: string; children?: ReactNode }) {
   const { label } = useLettering()
   return (
-    <Text variant='labelMedium' style={[styles.sectionLabel, { color: colors.onSurfaceVariant }, label]}>
-      {children.toUpperCase()}
-    </Text>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <SectionTitle>{title}</SectionTitle>
+    <SettingsSection label={title} labelStyle={label}>
       {children}
-    </View>
-  )
-}
-
-// The shared sheet's own row look, as How Big? has it.
-function Toggle({ title, caption, on, icons, onPress }: { title: string; caption: string; on: boolean; icons: [string, string]; onPress: () => void }) {
-  const { colors } = useTheme()
-  return (
-    <TouchableRipple onPress={onPress} style={styles.toggle} role='switch' aria-checked={on} accessibilityLabel={title}>
-      <View style={styles.toggleContent}>
-        <View style={[styles.badge, { backgroundColor: on ? colors.tertiaryContainer : colors.surfaceVariant }]}>
-          <Icon source={on ? icons[0] : icons[1]} size={18} color={on ? colors.tertiary : colors.onSurfaceVariant} />
-        </View>
-        <View style={styles.toggleText}>
-          <Text variant='bodyLarge'>{title}</Text>
-          <Text variant='bodySmall' numberOfLines={1} style={{ color: colors.onSurfaceVariant }}>
-            {caption}
-          </Text>
-        </View>
-      </View>
-    </TouchableRipple>
+    </SettingsSection>
   )
 }
 
@@ -152,7 +123,7 @@ export function SettingsDialog({ visible, onDismiss, shown }: { visible: boolean
       {visible && <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />}
       <View style={styles.sections}>
         <View style={styles.color}>
-          <SectionTitle>Color</SectionTitle>
+          <Section title='Color' />
           <ColorPicker value={resolveSeedColor(theme.color)} onChange={(color) => set({ color: paletteOf(color) })} colors={COLORS} size={40} />
         </View>
         <Section title='Playback speed'>
@@ -187,7 +158,7 @@ export function SettingsDialog({ visible, onDismiss, shown }: { visible: boolean
           />
         </Section>
         <View style={styles.toggles}>
-          <Toggle title='Place Names' caption='State and people names on the map' on={names} icons={['label', 'label-off-outline']} onPress={() => dispatch(settingsActions.change({ names: !names }))} />
+          <SettingsToggle label='Place Names' caption='State and people names on the map' icon={['label', 'label-off-outline']} value={names} onValueChange={(value) => dispatch(settingsActions.change({ names: value }))} />
         </View>
         <Report shown={shown} onReport={report} />
         <Section title='Credits'>
@@ -199,7 +170,6 @@ export function SettingsDialog({ visible, onDismiss, shown }: { visible: boolean
 }
 
 const styles = StyleSheet.create({
-  badge: { alignItems: 'center', borderRadius: 10, height: 36, justifyContent: 'center', width: 36 },
   color: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   creditLinks: { flex: 1, gap: 6 },
   creditRow: { flexDirection: 'row', gap: 12 },
@@ -208,12 +178,6 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   report: { flexDirection: 'row', gap: 12 },
   reportButton: { flex: 1 },
-  section: { gap: 12 },
-  sectionLabel: { letterSpacing: 2 },
   sections: { gap: 16 },
-  // Past the icon on both sides, so the press's highlight has room round it, as the sheet's own rows.
-  toggle: { borderRadius: 12, marginHorizontal: -12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 10 },
-  toggleContent: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  toggleText: { flexShrink: 1 },
   toggles: { marginVertical: -10 }
 })
