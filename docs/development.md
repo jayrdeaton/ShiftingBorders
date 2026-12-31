@@ -87,11 +87,11 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
   dates does (so tiles split by era wouldn't help). While the map is moving, Play takes the years a few at a time at the same pace
   (`MOVING_STEP_MS` in `src/App.tsx`), the layers for what's picked are hidden with nothing picked, and the closed drawer isn't
   made again each year.
-- `@tastic/map` covers the South Pole with ice, the last strip of it over the water, where the land's old paper doesn't reach. So
+- `@rific/map` covers the South Pole with ice, the last strip of it over the water, where the land's old paper doesn't reach. So
   `pole-paper` lays that paper on the strip too, or the pole has a white disc on it in the early years.
 - Outlines over the 180th meridian are cut in two there, and `hideSeam` in `scripts/pack.mjs` moves the cut out of sight, or it
   was drawn as a border through Russia's far east and Fiji (119 outlines, 2026-12-26).
-- The coast line (`COAST` in `src/BorderMap.tsx`) is under @tastic/map's open sea, which hides a ring round the North Pole where the
+- The coast line (`COAST` in `src/BorderMap.tsx`) is under @rific/map's open sea, which hides a ring round the North Pole where the
   map's sea stops. It costs Play nothing (54.8 frames a second with it, 55.4 without, on the web slowed 6 times, 2026-12-26).
 - The names lie on the globe (`FLAT` in `src/BorderMap.tsx`), so its edge cuts them off. Facing the screen, those going round it
   showed through from the far side until MapLibre's next look for them, about three times a second, and its fade after that.
@@ -99,7 +99,7 @@ and facts, and the outlines once, packed, to tell what was tapped (`src/tapped.t
 
 ## The MapLibre patch
 
-`@tastic/map` ships the patch to `@maplibre/maplibre-react-native` (since 0.9.0, 2026-12-26), and `postinstall` applies it from
+`@rific/map` ships the patch to `@maplibre/maplibre-react-native` (since 0.9.0, 2026-12-26), and `postinstall` applies it from
 there. Change it in that package, never here. 0.9.0's also keeps an iPhone's globe the same size over the poles, where it used to
 swell past about 70 degrees. That's native code, so it needs a new build of iOS and Android: no over-the-air update from here on
 reaches a build made before it (fingerprints then: iOS `10e838fe`, Android `d5ce389d`).
@@ -171,7 +171,7 @@ What made the difference on 2026-12-28, spinning in 1914 from 15 frames a second
 - Playing was held up by the borders' tiles, made again for each year, and by about 88 ms of rendering a year in JavaScript. The
   buttons over the map are no longer rendered for each year, and finding who's there looks at each outline once.
 
-- The stars (`SpaceStars` in `@tastic/map`) froze the UI for up to 3.9 s at launch and 4.0 s on the first pick: each star layer had
+- The stars (`SpaceStars` in `@rific/map`) froze the UI for up to 3.9 s at launch and 4.0 s on the first pick: each star layer had
   a mask the size of the screen, which Android 10 draws on the CPU. The package now leaves out the stars behind the globe instead,
   since 0.9.1. With it, the worst UI frame over four launches was 0.5 to 0.75 s, and 0.35 to 0.4 s on the pick.
   Since 0.9.4 (2026-12-29) the map itself paints them, once, behind the globe, so they no longer fade out while it moves. Not

@@ -45,7 +45,7 @@ Then open http://localhost:8127. Drag the globe, scroll to zoom, and add `?year=
 ## How it works
 
 - **Expo and React Native** with [MapLibre](https://maplibre.org): MapLibre GL JS on the web, MapLibre Native's globe on iOS and Android, both
-  behind [`@tastic/map`](https://github.com/jayrdeaton/React-Native-Game-Map).
+  behind [`@rific/map`](https://github.com/jayrdeaton/React-Native-Map).
 - **The data pipeline** (`scripts/build-borders.mjs`, `scripts/fill.mjs`) joins the tiles' pieces back into whole outlines, then
   goes year by year to find the land still blank and cuts the next source to fit it, on several processor cores at once.
 - **Every year is in one 5.1 MB file of map tiles** (`scripts/pack.mjs`), and the map shows a year by filtering on its dates. Nothing

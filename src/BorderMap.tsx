@@ -1,5 +1,5 @@
-import { canDrawNames, type GroundName, GROUNDS, groundSpace, groundStyle, type LonLat, MAP_INK, type MapCamera, type MapLayer, type MapSource, MapSurface, terrainSources, useMapStyle, useSeaFloor, withoutBoundaries, withoutLabels, withoutRoads } from '@tastic/map'
-import type { MapProjection } from '@tastic/map/geo'
+import { canDrawNames, type GroundName, GROUNDS, groundSpace, groundStyle, type LonLat, MAP_INK, type MapCamera, type MapLayer, type MapSource, MapSurface, terrainSources, useMapStyle, useSeaFloor, withoutBoundaries, withoutLabels, withoutRoads } from '@rific/map'
+import type { MapProjection } from '@rific/map/geo'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PixelRatio, Platform, StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
@@ -18,11 +18,11 @@ const LINES = 'lines'
 const SHORE = 'shore'
 // Under the water, so a claim over the sea doesn't show and coasts are the map's own.
 const UNDER = 'water'
-// The ground's ice at the South Pole (@tastic/map's poleIce.ts), whose last strip is over the water.
+// The ground's ice at the South Pole (@rific/map's poleIce.ts), whose last strip is over the water.
 const POLE_ICE = 'pole-ice'
 // The map's own tiles, whose sea the coasts are drawn along: the outlines are only good to about 5 km and would wander off them.
 const BASE = 'openmaptiles'
-// The ground's sea well clear of any coast (@tastic/map's openSea.ts), which hides where the map's sea stops short of the North Pole.
+// The ground's sea well clear of any coast (@rific/map's openSea.ts), which hides where the map's sea stops short of the North Pole.
 const OPEN_SEA = 'open-sea'
 // The corners of lines too thin for them to show. Rounded ones have several times the points to draw.
 const THIN_JOIN = 'miter'

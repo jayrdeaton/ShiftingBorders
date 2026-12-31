@@ -1,4 +1,4 @@
-import { type LonLat, type MercatorBounds, mercatorX, mercatorY } from '@tastic/map/geo'
+import { type LonLat, type MercatorBounds, mercatorX, mercatorY } from '@rific/map/geo'
 
 import { finish, type Job, jobOf, type Steps } from './steps'
 import type { BorderFile } from './territories'

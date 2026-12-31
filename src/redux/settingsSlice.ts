@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import type { GroundName } from '@tastic/map'
+import type { GroundName } from '@rific/map'
 
 import type { AreaUnit } from '../facts'
 

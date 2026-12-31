@@ -1,5 +1,5 @@
-import { type LonLat, type MapCamera, panCamera, type PinchBase, pinchBase, pinchCamera, unprojectFromScreen, useMapGlide, useWheel, worldCamera, zoomAround } from '@tastic/map'
-import { boundsCenter, boundsInView, fitCamera, flightMs, lerpCamera, mapLibreZoom, type MapProjection, type MercatorBounds, mercatorX, mercatorY, projectToScreen, TILE_SIZE } from '@tastic/map/geo'
+import { type LonLat, type MapCamera, panCamera, type PinchBase, pinchBase, pinchCamera, unprojectFromScreen, useMapGlide, useWheel, worldCamera, zoomAround } from '@rific/map'
+import { boundsCenter, boundsInView, fitCamera, flightMs, lerpCamera, mapLibreZoom, type MapProjection, type MercatorBounds, mercatorX, mercatorY, projectToScreen, TILE_SIZE } from '@rific/map/geo'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { View } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'

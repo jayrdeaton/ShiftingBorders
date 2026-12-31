@@ -1,5 +1,5 @@
 import { Drawer } from '@rific/drawer'
-import type { LonLat } from '@tastic/map/geo'
+import type { LonLat } from '@rific/map/geo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'

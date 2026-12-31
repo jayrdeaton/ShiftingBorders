@@ -55,7 +55,7 @@ async function reliefTile(x, y) {
   }
   return readFileSync(file)
 }
-const seaFile = readFileSync(beside('HowBig/node_modules/@tastic/map/assets/sea-floor.db'))
+const seaFile = readFileSync(beside('HowBig/node_modules/@rific/map/assets/sea-floor.db'))
 const sea = new PMTiles({ getKey: () => 'sea', getBytes: async (from, length) => ({ data: seaFile.buffer.slice(seaFile.byteOffset + from, seaFile.byteOffset + from + length) }) })
 const { maxZoom } = await sea.getHeader()
 async function seaTile(x, y) {

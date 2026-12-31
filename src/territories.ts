@@ -1,4 +1,4 @@
-import type { LonLat } from '@tastic/map/geo'
+import type { LonLat } from '@rific/map/geo'
 
 import { loadFile, loadFlagFile } from './loadFile'
 
