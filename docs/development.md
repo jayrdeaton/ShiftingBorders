@@ -201,6 +201,14 @@ Mac for a registered iPhone and saves the `.ipa` to `~/Downloads/Builds`; `previ
 `jrd ship update <profile>` publishes an over-the-air update, which reaches only builds with the same native fingerprint.
 `npm run verify` (lint and typecheck; there are no tests yet) runs first each time.
 
+## Asking for a rating
+
+`@rific/review-prompt` asks for a store rating after three good moments, three days after the first launch, once a version and 120 days
+apart (`src/reviewPrompt.ts`). There's nothing to win here, so a good moment is a place whose drawer was open for 20 seconds and then
+closed, or Play reaching today over a hundred years or more. The search, Settings or another place opening holds it back. It's never
+behind a button, never asks a question first (Google Play doesn't allow one) and does nothing on the web. The count stays on the device.
+`expo-store-review` is native, so it only comes with a new build. Added 2026-12-30, before the first store build, and not seen in one yet.
+
 ## The website
 
 On Vercel, project `shiftingborders` on the Infinite Token team, deployed by hand (a push deploys nothing):

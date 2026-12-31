@@ -14,6 +14,7 @@ import { Providers } from './Providers'
 import { reasonsOf } from './reasons'
 import type { PlaySpeed } from './redux/settingsSlice'
 import type { RootState } from './redux/store'
+import { useGoodMoments } from './reviewPrompt'
 import { changesOf, type Found, type Place, placesIn } from './search'
 import { SearchPanel } from './SearchPanel'
 import { SettingsDialog } from './SettingsDialog'
@@ -119,6 +120,7 @@ function Home() {
     return () => clearInterval(timer)
   }, [playing, playSpeed])
   if (playing && year === LAST_YEAR) setPlaying(false)
+  useGoodMoments({ playing, reading: open && asked !== null, year, covered: searching || settingsOpen })
 
   const shown = useMemo(() => (file ? shownIn(file.territories, year) : []), [file, year])
   const changes = useMemo(() => (file ? changesByYear(file.territories) : []), [file])

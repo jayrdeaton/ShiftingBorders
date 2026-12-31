@@ -1,6 +1,6 @@
-import { TouchableRipple } from '@rific/feedback-press'
+import { Pressable, TouchableRipple } from '@rific/feedback-press'
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { BackHandler, FlatList, Platform, Pressable, StyleSheet, View } from 'react-native'
+import { BackHandler, FlatList, Platform, StyleSheet, View } from 'react-native'
 import { Icon, Searchbar, Surface, Text, useTheme } from 'react-native-paper'
 
 import { Flag, FLAG_WIDTH } from './Flag'
@@ -67,7 +67,7 @@ export function SearchPanel({ file, stateFile, year, top, height, onFind, onClos
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Pressable style={[StyleSheet.absoluteFill, styles.scrim]} onPress={onClose} accessibilityLabel='Close the search' />
+      <Pressable hapticDisabled soundDisabled style={[StyleSheet.absoluteFill, styles.scrim]} onPress={onClose} accessibilityLabel='Close the search' />
       <View style={[styles.place, { top }]} pointerEvents='box-none'>
         <Surface elevation={3} style={[styles.panel, { backgroundColor: colors.surface }]}>
           <Searchbar value={text} onChangeText={setText} onSubmitEditing={findFirst} blurOnSubmit={false} placeholder='Search any year' autoFocus autoCorrect={false} returnKeyType='go' icon='arrow-left' onIconPress={onClose} searchAccessibilityLabel='Close the search' style={styles.bar} inputStyle={styles.input} />
